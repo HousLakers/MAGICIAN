@@ -1,0 +1,19 @@
+{
+  "numGPU": 0,
+  "dataset_path": "./data/step1_smoke",
+  "test_scenes": [
+    "neuschwanstein"
+  ],
+  "params_name": "step1_smoke_training.json",
+  "model_name": "trained_macarons.pth",
+  "results_json_name": "step1_smoke.json",
+  "test_resolution": 0.05,
+  "use_perfect_depth_map": true,
+  "compute_collision": false,
+  "load_json": false,
+  "random_seed": 8,
+  "torch_seed": 9,
+  "lmdb_dir_name": "step1_smoke",
+  "beam_width": 2,
+  "beam_steps": 2
+}

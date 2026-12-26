@@ -1,0 +1,19 @@
+{
+  "numGPU": 0,
+  "dataset_path": "./data/step4_e02_capture",
+  "test_scenes": [
+    "neuschwanstein"
+  ],
+  "params_name": "step4_e02_capture_training.json",
+  "model_name": "trained_macarons.pth",
+  "results_json_name": "step4_e02_capture.json",
+  "test_resolution": 0.05,
+  "use_perfect_depth_map": true,
+  "compute_collision": false,
+  "load_json": false,
+  "random_seed": 8,
+  "torch_seed": 9,
+  "lmdb_dir_name": "step4_e02_capture",
+  "beam_width": 10,
+  "beam_steps": 10
+}

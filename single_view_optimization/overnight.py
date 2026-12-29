@@ -2,6 +2,7 @@
 import argparse
 import csv
 import json
+import math
 import statistics
 import subprocess
 import sys
@@ -18,6 +19,7 @@ MODES = (
 )
 SCENES = (
     ("data/step4_e02_capture", "neuschwanstein", 0),
+    ("data/Macarons++", "neuschwanstein", 1),
     ("data/Macarons++", "bridge", 0),
     ("data/Macarons++", "pantheon", 0),
     ("data/Macarons++", "eiffel", 0),
@@ -32,8 +34,10 @@ class Queue:
         self.logs = directory / "logs"
         self.logs.mkdir(exist_ok=True)
         self.status = directory / "status.jsonl"
+        self.last_exit = None
 
     def run(self, name, script, args, result, timeout):
+        self.last_exit = None
         if result.is_file():
             return True
         left = int(self.deadline - time.monotonic())
@@ -49,6 +53,7 @@ class Queue:
                     cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT, timeout=min(timeout, left - 20),
                     check=False,
                 )
+                self.last_exit = process.returncode
                 status = "ok" if process.returncode == 0 and result.is_file() else f"exit {process.returncode}"
             except subprocess.TimeoutExpired:
                 status = "timeout"
@@ -64,7 +69,8 @@ def load_rows(paths):
 
 
 def summarize(directory):
-    rows = load_rows(sorted((directory / "replay").glob("*.json")))
+    rows = load_rows(sorted(path for path in (directory / "replay").glob("*.json")
+                            if not path.name.endswith(".trace.json")))
     rows = [row for row in rows if "mode" in row]
     if rows:
         with (directory / "replay.csv").open("w", newline="") as stream:
@@ -79,8 +85,7 @@ def summarize(directory):
             "scene": row["scene"], "view": row["view"], "mode": row.get("mode", "fp32"),
             "chunk_size": row["chunk_size"],
             "frame_p50_ms": statistics.median(x["frame_ms"] for x in timings),
-            "frame_p95_ms": sorted(x["frame_ms"] for x in timings)[-1] if len(timings) <= 20 else
-            sorted(x["frame_ms"] for x in timings)[int(0.95 * len(timings)) - 1],
+            "frame_p95_ms": sorted(x["frame_ms"] for x in timings)[math.ceil(0.95 * len(timings)) - 1],
             "network_p50_ms": statistics.median(x["network_ms"] for x in timings),
             "network_queries": timings[0]["network_queries"],
             "occupied_points": timings[0]["occupied_points"],
@@ -126,20 +131,27 @@ def main():
         subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, stdout=stream, check=True)
     captures = []
     for dataset, scene, view in SCENES:
-        folder = directory / f"{scene}-{view}"
-        base = ["--dataset", dataset, "--scene", scene, "--view", view, "--output", folder]
-        for chunk in (20000, 4096, 1024):
-            ready = queue.run(f"capture-{scene}-{view}-{chunk}", "capture.py",
-                              [*base, "--chunk", chunk], folder / "frame_baseline.json", timeout=1200)
+        scene_path = ROOT / dataset / scene / "settings.json"
+        view_count = len(json.loads(scene_path.read_text())["camera"]["start_positions"])
+        for candidate in range(view, min(view + 3, view_count)):
+            folder = directory / f"{scene}-{candidate}"
+            base = ["--dataset", dataset, "--scene", scene, "--view", candidate, "--output", folder]
+            for chunk in (20000, 4096, 1024):
+                ready = queue.run(f"capture-{scene}-{candidate}-{chunk}", "capture.py",
+                                  [*base, "--chunk", chunk], folder / "frame_baseline.json", timeout=1200)
+                if ready and (folder / "queries.pt").is_file():
+                    captures.append((dataset, scene, candidate, folder, chunk))
+                    break
+                if queue.last_exit == 3:
+                    break
             if ready and (folder / "queries.pt").is_file():
-                captures.append((dataset, scene, view, folder, chunk))
                 break
         summarize(directory)
     for _, scene, view, folder, _ in captures:
         for mode in MODES:
             output = directory / "replay" / f"{scene}-{view}-{mode}.json"
             base = ["--queries", folder / "queries.pt", "--output", output, "--mode", mode]
-            profile_args = ["--profile"] if mode == "fp32" and scene == captures[0][1] else []
+            profile_args = ["--profile"] if mode == "fp32" and folder == captures[0][3] else []
             ready = queue.run(f"replay-{scene}-{view}-{mode}", "replay.py", [*base, *profile_args],
                               output, timeout=360 if mode == "compile-head" else 180)
             if not ready and profile_args:

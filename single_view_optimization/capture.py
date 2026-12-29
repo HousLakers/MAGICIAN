@@ -151,7 +151,8 @@ def run(args):
             }
             del surface, proxy, scores
             if not events:
-                raise RuntimeError("The selected view submitted no queries to SconeOcc")
+                print("No network queries at this view; select a different camera.", flush=True)
+                raise SystemExit(3)
             if 0 < index <= args.repeats:
                 timings.append(row)
             print(json.dumps(row), flush=True)

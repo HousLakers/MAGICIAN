@@ -30,6 +30,54 @@ def pytorch3d_knn(x, pc, k):
     return out.knn, out.dists.sqrt(), out.idx
 
 
+def tiled_knn(x, pc, k):
+    distances = []
+    indices = []
+    for queries in x.split(512, dim=1):
+        dists = torch.cdist(queries.float(), pc.float())
+        dists, neighbors = dists.topk(k, dim=-1, largest=False)
+        distances.append(dists)
+        indices.append(neighbors)
+    indices = torch.cat(indices, dim=1)
+    return occ.knn_gather(pc, indices), torch.cat(distances, dim=1), indices
+
+
+def profile_case(model, batch, output):
+    from contextlib import ExitStack
+    from unittest.mock import patch
+
+    from torch.profiler import ProfilerActivity, profile, record_function
+
+    def instrument(fn, label):
+        def wrapped(*args, **kwargs):
+            with record_function(label):
+                return fn(*args, **kwargs)
+        return wrapped
+
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(occ, "get_knn_points", instrument(occ.get_knn_points, "occ.knn")))
+        modules = {
+            "occ.global_encoder": model.global_transformer,
+            "occ.query_embedding": model.x_embedding,
+            "occ.prediction_linear1": model.linear1,
+            "occ.prediction_linear2": model.linear2,
+            "occ.prediction_linear3": model.linear3,
+        }
+        modules.update({f"occ.local_encoder.{i}": item for i, item in enumerate(model.local_transformers)})
+        for label, module in modules.items():
+            stack.enter_context(patch.object(module, "forward", instrument(module.forward, label)))
+        torch.manual_seed(9)
+        with profile(activities=[ProfilerActivity.CPU, ProfilerActivity.CUDA], record_shapes=True) as trace:
+            model(*batch)
+            torch.cuda.synchronize()
+        trace.export_chrome_trace(str(output.with_suffix(".trace.json")))
+        output.with_suffix(".profile.txt").write_text(
+            trace.key_averages().table(sort_by="self_cuda_time_total", row_limit=40)
+            + "\n\n"
+            + trace.key_averages().table(sort_by="cuda_time_total", row_limit=40)
+        )
+
+
 def pruned_pair(first, second, ratio, masked):
     scores = first.weight.norm(dim=1) * second.weight.norm(dim=0)
     count = round(first.out_features * (1 - ratio))
@@ -61,6 +109,21 @@ def configure(model, mode, output):
         attention.attention = efficient_attention
     elif mode == "pytorch3d-knn":
         occ.get_knn_points = pytorch3d_knn
+    elif mode == "tiled-knn":
+        occ.get_knn_points = tiled_knn
+    elif mode == "depth1":
+        for transformer in [model.global_transformer, *model.local_transformers]:
+            transformer.encoders = transformer.encoders[:1]
+    elif mode == "scale2":
+        model.n_scale = 2
+        model.local_transformers = model.local_transformers[:2]
+        dropped_start = model.global_feature_dim + 2 * model.local_feature_dim
+        dropped_end = dropped_start + model.local_feature_dim
+        first = model.linear1
+        model.linear1 = nn.Linear(first.in_features - model.local_feature_dim, first.out_features,
+                                  device=first.weight.device)
+        model.linear1.weight.copy_(torch.cat((first.weight[:, :dropped_start], first.weight[:, dropped_end:]), dim=1))
+        model.linear1.bias.copy_(first.bias)
     elif mode == "seq1024":
         model.seq_len = 1024
     elif mode == "seq512":
@@ -99,6 +162,9 @@ def run(args):
         batch = tuple(t.to(device) for t in case)
         torch.manual_seed(9)
         references.append(model(*batch).float().cpu())
+    if args.profile:
+        largest = max(captures, key=lambda case: case[1].shape[1])
+        profile_case(model, tuple(t.to(device) for t in largest), args.output)
     dtype = configure(model, args.mode, args.output)
     timings = []
     expected_count = 0
@@ -157,8 +223,9 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--mode", required=True, choices=(
         "fp32", "tf32", "fp16", "bf16", "sdpa", "pytorch3d-knn", "seq1024", "seq512",
-        "k8", "fp16-k8", "prune25", "prune50", "mask25", "prune25-fp16", "compile-head",
+        "k8", "fp16-k8", "tiled-knn", "scale2", "depth1", "prune25", "prune50", "mask25", "prune25-fp16", "compile-head",
     ))
+    parser.add_argument("--profile", action="store_true")
     parser.add_argument("--repeats", type=int, default=5)
     with torch.inference_mode():
         run(parser.parse_args())

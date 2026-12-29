@@ -9,6 +9,7 @@ import numpy as np
 import torch
 
 from preflight import ROOT, load_occupancy_model
+from replay import configure
 from macarons.testers.magician_planning import (
     apply_perfect_depth_simple,
     load_current_frame_perfect_depth,
@@ -80,6 +81,8 @@ def run(args):
     record = SceneDataset(str(args.dataset), [args.scene])[0]
     settings = mapping.Settings(record["settings"], device, params.scene_scale_factor)
     model = load_occupancy_model(device)
+    torch.set_float32_matmul_precision("highest")
+    dtype = configure(model, args.mode, out / "field_variant.json")
     print("Loading scene", args.scene, flush=True)
     mesh = mapping.load_scene(
         str(args.dataset / args.scene / record["obj_name"]), params.scene_scale_factor, device,
@@ -115,13 +118,16 @@ def run(args):
 
             def predict(mode, partial_point_cloud, proxy_points, view_harmonics):
                 if start_collecting:
-                    cases.append(tuple(t.cpu() for t in (
-                        partial_point_cloud, proxy_points, view_harmonics,
-                    )))
+                    if not args.skip_record:
+                        cases.append(tuple(t.cpu() for t in (
+                            partial_point_cloud, proxy_points, view_harmonics,
+                        )))
                 begin = torch.cuda.Event(enable_timing=True)
                 end = torch.cuda.Event(enable_timing=True)
                 begin.record()
-                result = model(partial_point_cloud, proxy_points, view_harmonics)
+                with torch.autocast("cuda", dtype=dtype, enabled=dtype is not None):
+                    result = model(partial_point_cloud, proxy_points, view_harmonics)
+                result = result.float()
                 end.record()
                 events.append((begin, end, proxy_points.shape[1]))
                 return result
@@ -151,9 +157,11 @@ def run(args):
             print(json.dumps(row), flush=True)
     finally:
         mapping.compute_occupancy_probability = original_chunking
-    torch.save(cases, out / "queries.pt")
+    if not args.skip_record:
+        torch.save(cases, out / "queries.pt")
     (out / "frame_baseline.json").write_text(json.dumps({
-        "scene": args.scene, "view": args.view, "chunk_size": args.chunk, "timed_repeats": timings,
+        "scene": args.scene, "view": args.view, "mode": args.mode,
+        "chunk_size": args.chunk, "timed_repeats": timings,
         "case_shapes": [[list(t.shape) for t in case] for case in cases],
     }, indent=2) + "\n")
 
@@ -166,6 +174,8 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--config", type=Path, default=ROOT / "configs/macarons/step4_e02_capture_training.json")
     parser.add_argument("--repeats", type=int, default=5)
+    parser.add_argument("--mode", default="fp32")
+    parser.add_argument("--skip-record", action="store_true")
     parser.add_argument("--chunk", type=int, default=20000)
     with torch.inference_mode():
         run(parser.parse_args())

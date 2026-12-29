@@ -1,0 +1,164 @@
+"""Run checkpoint-controlled GPU occupancy ablations on captured real grids."""
+import argparse
+import importlib
+import json
+import math
+import statistics
+from pathlib import Path
+
+import torch
+from pytorch3d.ops import knn_points
+from torch import nn
+from torch.nn import functional as F
+from torch.nn.attention import SDPBackend, sdpa_kernel
+
+from preflight import load_occupancy_model
+
+attention = importlib.import_module("macarons.networks.Attention")
+occ = importlib.import_module("macarons.networks.SconeOcc")
+
+
+def efficient_attention(q, k, v, mask=None, dropout=None):
+    if mask is not None or (dropout is not None and dropout.training):
+        raise ValueError("This replay uses unmasked evaluation attention")
+    with sdpa_kernel(SDPBackend.EFFICIENT_ATTENTION):
+        return F.scaled_dot_product_attention(q, k, v)
+
+
+def pytorch3d_knn(x, pc, k):
+    out = knn_points(x.float(), pc.float(), K=k, return_nn=True)
+    return out.knn, out.dists.sqrt(), out.idx
+
+
+def pruned_pair(first, second, ratio, masked):
+    scores = first.weight.norm(dim=1) * second.weight.norm(dim=0)
+    count = round(first.out_features * (1 - ratio))
+    keep = scores.topk(count).indices.sort().values
+    if masked:
+        removed = torch.ones(first.out_features, dtype=torch.bool, device=keep.device)
+        removed[keep] = False
+        second.weight[:, removed] = 0
+        return first, second
+    device = first.weight.device
+    reduced_first = nn.Linear(first.in_features, count, device=device)
+    reduced_second = nn.Linear(count, second.out_features, device=device)
+    reduced_first.weight.copy_(first.weight[keep])
+    reduced_first.bias.copy_(first.bias[keep])
+    reduced_second.weight.copy_(second.weight[:, keep])
+    reduced_second.bias.copy_(second.bias)
+    return reduced_first, reduced_second
+
+
+def configure(model, mode, output):
+    dtype = None
+    if mode == "tf32":
+        torch.set_float32_matmul_precision("high")
+    elif mode in ("fp16", "sdpa", "fp16-k8"):
+        dtype = torch.float16
+    elif mode == "bf16":
+        dtype = torch.bfloat16
+    if mode == "sdpa":
+        attention.attention = efficient_attention
+    elif mode == "pytorch3d-knn":
+        occ.get_knn_points = pytorch3d_knn
+    elif mode == "seq1024":
+        model.seq_len = 1024
+    elif mode == "seq512":
+        model.seq_len = 512
+    elif mode in ("k8", "fp16-k8"):
+        model.k_for_knn = 8
+    elif mode in ("prune25", "prune50", "mask25", "prune25-fp16"):
+        ratio = 0.5 if mode == "prune50" else 0.25
+        masked = mode == "mask25"
+        model.linear1, model.linear2 = pruned_pair(model.linear1, model.linear2, ratio, masked)
+        if mode == "prune25-fp16":
+            dtype = torch.float16
+        torch.save({
+            "mode": mode,
+            "head_width": model.linear1.out_features,
+            "state_dict": {key: value.cpu() for key, value in model.state_dict().items()},
+        }, output.with_suffix(".pth"))
+    elif mode == "compile-head":
+        model.linear1 = torch.compile(model.linear1, dynamic=True)
+    return dtype
+
+
+def percentile(values, quantile):
+    return sorted(values)[max(0, math.ceil(quantile * len(values)) - 1)]
+
+
+def run(args):
+    device = torch.device("cuda:0")
+    torch.set_float32_matmul_precision("highest")
+    model = load_occupancy_model(device)
+    captures = torch.load(args.queries, map_location="cpu", weights_only=True)
+    if not captures:
+        raise RuntimeError("No queries to replay")
+    references = []
+    for case in captures:
+        batch = tuple(t.to(device) for t in case)
+        torch.manual_seed(9)
+        references.append(model(*batch).float().cpu())
+    dtype = configure(model, args.mode, args.output)
+    timings = []
+    expected_count = 0
+    intersection = union = flips = total = 0
+    abs_error = 0.0
+    max_error = 0.0
+    torch.cuda.reset_peak_memory_stats()
+    for case, reference in zip(captures, references):
+        batch = tuple(t.to(device) for t in case)
+        expected_count += batch[1].shape[1]
+        for iteration in range(args.repeats + 1):
+            torch.manual_seed(9)
+            start = torch.cuda.Event(enable_timing=True)
+            stop = torch.cuda.Event(enable_timing=True)
+            start.record()
+            with torch.autocast("cuda", dtype=dtype, enabled=dtype is not None):
+                prediction = model(*batch)
+            stop.record()
+            stop.synchronize()
+            if iteration:
+                timings.append(start.elapsed_time(stop))
+        actual = prediction.float().cpu()
+        if not torch.isfinite(actual).all():
+            raise RuntimeError(f"{args.mode} produced a nonfinite occupancy score")
+        errors = (reference - actual).abs()
+        ref_occ, pred_occ = reference > 0.5, actual > 0.5
+        abs_error += errors.sum().item()
+        max_error = max(max_error, errors.max().item())
+        flips += (pred_occ != ref_occ).sum().item()
+        intersection += (pred_occ & ref_occ).sum().item()
+        union += (pred_occ | ref_occ).sum().item()
+        total += actual.numel()
+    row = {
+        "mode": args.mode,
+        "capture": args.queries.parent.name,
+        "queries": expected_count,
+        "cases": len(captures),
+        "p50_batch_ms": statistics.median(timings),
+        "p95_batch_ms": percentile(timings, 0.95),
+        "mean_view_network_ms": sum(timings) / args.repeats,
+        "queries_per_second": expected_count * args.repeats * 1000 / sum(timings),
+        "peak_allocated_bytes": torch.cuda.max_memory_allocated(),
+        "parameters": sum(t.numel() for t in model.parameters()),
+        "score_mae": abs_error / total,
+        "score_max_error": max_error,
+        "threshold_flip_fraction": flips / total,
+        "occupied_set_iou": intersection / union if union else 1.0,
+    }
+    args.output.write_text(json.dumps(row, indent=2) + "\n")
+    print(json.dumps(row), flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--queries", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--mode", required=True, choices=(
+        "fp32", "tf32", "fp16", "bf16", "sdpa", "pytorch3d-knn", "seq1024", "seq512",
+        "k8", "fp16-k8", "prune25", "prune50", "mask25", "prune25-fp16", "compile-head",
+    ))
+    parser.add_argument("--repeats", type=int, default=5)
+    with torch.inference_mode():
+        run(parser.parse_args())

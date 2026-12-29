@@ -16,13 +16,7 @@ sys.path.insert(0, str(ROOT))
 from macarons.networks.SconeOcc import SconeOcc
 
 
-def main():
-    device = torch.device("cuda:0")
-    print(f"PyTorch {torch.__version__}, CUDA {torch.version.cuda}")
-    print(f"PyTorch3D {pytorch3d.__version__}, NumPy {np.__version__}")
-    print(f"GPU {torch.cuda.get_device_name(device)}")
-    print(f"BF16 support: {torch.cuda.is_bf16_supported()}")
-
+def load_occupancy_model(device):
     checkpoint_path = ROOT / "weights/macarons/trained_macarons.pth"
     numpy_metadata_types = [
         np.core.multiarray.scalar,
@@ -40,6 +34,17 @@ def main():
     model = SconeOcc().to(device).eval()
     model.load_state_dict(weights, strict=True)
     print(f"Occupancy checkpoint strictly loaded, epoch {checkpoint['epoch']}")
+    return model
+
+
+def main():
+    device = torch.device("cuda:0")
+    print(f"PyTorch {torch.__version__}, CUDA {torch.version.cuda}")
+    print(f"PyTorch3D {pytorch3d.__version__}, NumPy {np.__version__}")
+    print(f"GPU {torch.cuda.get_device_name(device)}")
+    print(f"BF16 support: {torch.cuda.is_bf16_supported()}")
+
+    model = load_occupancy_model(device)
 
     torch.manual_seed(9)
     with torch.inference_mode():

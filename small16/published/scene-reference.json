@@ -1,0 +1,72 @@
+{
+  "neuschwanstein": {
+    "teacher": {
+      "queries": 1929,
+      "frame_p50_ms": 131.0753090074286,
+      "frame_p95_ms": 131.99494901346043,
+      "peak_mib": 596.201171875,
+      "surface_samples": 54,
+      "free_samples": 397,
+      "ambiguous_samples": 0,
+      "surface_recall": 1.0,
+      "free_specificity": 0.6901763081550598
+    },
+    "learned": {
+      "queries": 1929,
+      "frame_p50_ms": 116.99213300016709,
+      "frame_p95_ms": 118.33443702198565,
+      "peak_mib": 596.224609375,
+      "surface_samples": 54,
+      "free_samples": 397,
+      "ambiguous_samples": 0,
+      "surface_recall": 1.0,
+      "free_specificity": 0.6952140927314758
+    },
+    "geometry": {
+      "queries": 1929,
+      "frame_p50_ms": 118.250306986738,
+      "frame_p95_ms": 118.41301500680856,
+      "peak_mib": 596.224609375,
+      "surface_samples": 54,
+      "free_samples": 397,
+      "ambiguous_samples": 0,
+      "surface_recall": 1.0,
+      "free_specificity": 0.7254408001899719
+    }
+  },
+  "eiffel": {
+    "teacher": {
+      "queries": 146377,
+      "frame_p50_ms": 2536.3000130164437,
+      "frame_p95_ms": 2545.436275016982,
+      "peak_mib": 1200.3955078125,
+      "surface_samples": 3499,
+      "free_samples": 44326,
+      "ambiguous_samples": 99,
+      "surface_recall": 0.9879965782165527,
+      "free_specificity": 0.5666651725769043
+    },
+    "learned": {
+      "queries": 146377,
+      "frame_p50_ms": 1109.1435480047949,
+      "frame_p95_ms": 1133.0946979869623,
+      "peak_mib": 1202.0712890625,
+      "surface_samples": 3499,
+      "free_samples": 44326,
+      "ambiguous_samples": 99,
+      "surface_recall": 0.9802801012992859,
+      "free_specificity": 0.33632633090019226
+    },
+    "geometry": {
+      "queries": 146377,
+      "frame_p50_ms": 1356.4031480054837,
+      "frame_p95_ms": 1359.5533419866115,
+      "peak_mib": 1202.0712890625,
+      "surface_samples": 3499,
+      "free_samples": 44326,
+      "ambiguous_samples": 99,
+      "surface_recall": 0.9288368225097656,
+      "free_specificity": 0.4201822876930237
+    }
+  }
+}

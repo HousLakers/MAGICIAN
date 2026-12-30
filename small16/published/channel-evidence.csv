@@ -1,0 +1,193 @@
+model,view,stage,channel_1_based,concept,train_r,view_r
+learned,neuschwanstein-0,input,1,Offset Y,-0.8037606477737427,-0.9505815505981445
+learned,neuschwanstein-0,input,2,Offset Y,0.5865585207939148,0.9287166595458984
+learned,neuschwanstein-0,input,3,Offset Z,-0.9340346455574036,-0.9903074502944946
+learned,neuschwanstein-0,input,4,Offset X,-0.8930326700210571,-0.9612065553665161
+learned,neuschwanstein-0,input,5,Offset Y,0.938607394695282,0.8993098139762878
+learned,neuschwanstein-0,input,6,Offset Y,-0.9273378849029541,-0.9780100584030151
+learned,neuschwanstein-0,input,7,Offset Z,0.9436419010162354,0.9877952337265015
+learned,neuschwanstein-0,input,8,Neighborhood radius,-0.8310539722442627,-0.6576452255249023
+learned,neuschwanstein-0,input,9,Neighborhood radius,0.7565364837646484,0.39994290471076965
+learned,neuschwanstein-0,input,10,Offset Z,0.894701361656189,0.9922958016395569
+learned,neuschwanstein-0,input,11,Offset Y,0.7195247411727905,0.9392305612564087
+learned,neuschwanstein-0,input,12,Neighborhood radius,0.9209066033363342,0.8096728324890137
+learned,neuschwanstein-0,input,13,Offset Y,-0.9650455117225647,-0.97828209400177
+learned,neuschwanstein-0,input,14,Offset Z,-0.8590439558029175,-0.9542844891548157
+learned,neuschwanstein-0,input,15,Neighborhood radius,-0.9231094717979431,-0.7851651310920715
+learned,neuschwanstein-0,input,16,Offset X,-0.687881588935852,-0.9174819588661194
+learned,neuschwanstein-0,encoded,1,Neighborhood radius,-0.6193739771842957,-0.2958819568157196
+learned,neuschwanstein-0,encoded,2,Offset Z,-0.4845333397388458,-0.845317006111145
+learned,neuschwanstein-0,encoded,3,Offset Y,-0.6101856231689453,-0.6458216309547424
+learned,neuschwanstein-0,encoded,4,Offset Y,0.5619751214981079,0.826225757598877
+learned,neuschwanstein-0,encoded,5,Mean query distance,-0.7700062394142151,-0.7476195693016052
+learned,neuschwanstein-0,encoded,6,Offset X,0.4467658996582031,-0.46236154437065125
+learned,neuschwanstein-0,encoded,7,Neighborhood radius,-0.6221116185188293,-0.6185246706008911
+learned,neuschwanstein-0,encoded,8,Offset Y,0.7355130910873413,0.5557196736335754
+learned,neuschwanstein-0,encoded,9,Query distance to plane,0.6498192548751831,0.5559900999069214
+learned,neuschwanstein-0,encoded,10,Neighborhood radius,-0.7750383019447327,-0.713175892829895
+learned,neuschwanstein-0,encoded,11,Offset Y,0.736153781414032,0.9039484858512878
+learned,neuschwanstein-0,encoded,12,Offset Z,-0.6651672124862671,-0.8704860806465149
+learned,neuschwanstein-0,encoded,13,Offset Y,-0.7553707957267761,-0.08974489569664001
+learned,neuschwanstein-0,encoded,14,Offset Y,-0.6632988452911377,-0.4286041855812073
+learned,neuschwanstein-0,encoded,15,Offset Y,-0.6206805109977722,-0.7073370814323425
+learned,neuschwanstein-0,encoded,16,Offset Z,0.4819609522819519,0.8673557639122009
+learned,neuschwanstein-1,input,1,Offset Y,-0.8037606477737427,-0.8100498914718628
+learned,neuschwanstein-1,input,2,Offset Y,0.5865585207939148,0.660001277923584
+learned,neuschwanstein-1,input,3,Offset Z,-0.9340346455574036,-0.9387549757957458
+learned,neuschwanstein-1,input,4,Offset X,-0.8930326700210571,-0.8118413686752319
+learned,neuschwanstein-1,input,5,Offset Y,0.938607394695282,0.9552993178367615
+learned,neuschwanstein-1,input,6,Offset Y,-0.9273378849029541,-0.9082050919532776
+learned,neuschwanstein-1,input,7,Offset Z,0.9436419010162354,0.918109655380249
+learned,neuschwanstein-1,input,8,Neighborhood radius,-0.8310539722442627,0.055265698581933975
+learned,neuschwanstein-1,input,9,Neighborhood radius,0.7565364837646484,-0.1894800364971161
+learned,neuschwanstein-1,input,10,Offset Z,0.894701361656189,0.9472160339355469
+learned,neuschwanstein-1,input,11,Offset Y,0.7195247411727905,0.8936792016029358
+learned,neuschwanstein-1,input,12,Neighborhood radius,0.9209066033363342,0.16915759444236755
+learned,neuschwanstein-1,input,13,Offset Y,-0.9650455117225647,-0.9708904027938843
+learned,neuschwanstein-1,input,14,Offset Z,-0.8590439558029175,-0.7993630766868591
+learned,neuschwanstein-1,input,15,Neighborhood radius,-0.9231094717979431,-0.14538906514644623
+learned,neuschwanstein-1,input,16,Offset X,-0.687881588935852,-0.6392393112182617
+learned,neuschwanstein-1,encoded,1,Neighborhood radius,-0.6193739771842957,-0.0585697777569294
+learned,neuschwanstein-1,encoded,2,Offset Z,-0.4845333397388458,-0.5921046733856201
+learned,neuschwanstein-1,encoded,3,Offset Y,-0.6101856231689453,-0.607387125492096
+learned,neuschwanstein-1,encoded,4,Offset Y,0.5619751214981079,0.6759244799613953
+learned,neuschwanstein-1,encoded,5,Mean query distance,-0.7700062394142151,-0.7259173393249512
+learned,neuschwanstein-1,encoded,6,Offset X,0.4467658996582031,0.2650296986103058
+learned,neuschwanstein-1,encoded,7,Neighborhood radius,-0.6221116185188293,-0.3009602129459381
+learned,neuschwanstein-1,encoded,8,Offset Y,0.7355130910873413,0.7571333050727844
+learned,neuschwanstein-1,encoded,9,Query distance to plane,0.6498192548751831,0.4868764877319336
+learned,neuschwanstein-1,encoded,10,Neighborhood radius,-0.7750383019447327,-0.12514151632785797
+learned,neuschwanstein-1,encoded,11,Offset Y,0.736153781414032,0.8298730254173279
+learned,neuschwanstein-1,encoded,12,Offset Z,-0.6651672124862671,-0.7095059156417847
+learned,neuschwanstein-1,encoded,13,Offset Y,-0.7553707957267761,-0.6481414437294006
+learned,neuschwanstein-1,encoded,14,Offset Y,-0.6632988452911377,-0.7725033760070801
+learned,neuschwanstein-1,encoded,15,Offset Y,-0.6206805109977722,-0.7609791159629822
+learned,neuschwanstein-1,encoded,16,Offset Z,0.4819609522819519,0.45944222807884216
+learned,eiffel-1,input,1,Offset Y,-0.8037606477737427,-0.8391799330711365
+learned,eiffel-1,input,2,Offset Y,0.5865585207939148,0.649342954158783
+learned,eiffel-1,input,3,Offset Z,-0.9340346455574036,-0.8907905220985413
+learned,eiffel-1,input,4,Offset X,-0.8930326700210571,-0.8959266543388367
+learned,eiffel-1,input,5,Offset Y,0.938607394695282,0.9751572012901306
+learned,eiffel-1,input,6,Offset Y,-0.9273378849029541,-0.9436022639274597
+learned,eiffel-1,input,7,Offset Z,0.9436419010162354,0.9529241323471069
+learned,eiffel-1,input,8,Neighborhood radius,-0.8310539722442627,-0.7885423898696899
+learned,eiffel-1,input,9,Neighborhood radius,0.7565364837646484,0.7677299976348877
+learned,eiffel-1,input,10,Offset Z,0.894701361656189,0.8462727069854736
+learned,eiffel-1,input,11,Offset Y,0.7195247411727905,0.7505226731300354
+learned,eiffel-1,input,12,Neighborhood radius,0.9209066033363342,0.6266198754310608
+learned,eiffel-1,input,13,Offset Y,-0.9650455117225647,-0.9820075631141663
+learned,eiffel-1,input,14,Offset Z,-0.8590439558029175,-0.8062863945960999
+learned,eiffel-1,input,15,Neighborhood radius,-0.9231094717979431,-0.6323057413101196
+learned,eiffel-1,input,16,Offset X,-0.687881588935852,-0.3457530438899994
+learned,eiffel-1,encoded,1,Neighborhood radius,-0.6193739771842957,-0.665378749370575
+learned,eiffel-1,encoded,2,Offset Z,-0.4845333397388458,-0.5404953360557556
+learned,eiffel-1,encoded,3,Offset Y,-0.6101856231689453,-0.6383934617042542
+learned,eiffel-1,encoded,4,Offset Y,0.5619751214981079,0.48830029368400574
+learned,eiffel-1,encoded,5,Mean query distance,-0.7700062394142151,-0.8211731314659119
+learned,eiffel-1,encoded,6,Offset X,0.4467658996582031,0.5538756847381592
+learned,eiffel-1,encoded,7,Neighborhood radius,-0.6221116185188293,-0.22150598466396332
+learned,eiffel-1,encoded,8,Offset Y,0.7355130910873413,0.6835221648216248
+learned,eiffel-1,encoded,9,Query distance to plane,0.6498192548751831,0.48217833042144775
+learned,eiffel-1,encoded,10,Neighborhood radius,-0.7750383019447327,-0.2565193474292755
+learned,eiffel-1,encoded,11,Offset Y,0.736153781414032,0.5056736469268799
+learned,eiffel-1,encoded,12,Offset Z,-0.6651672124862671,-0.6459535956382751
+learned,eiffel-1,encoded,13,Offset Y,-0.7553707957267761,-0.7257658243179321
+learned,eiffel-1,encoded,14,Offset Y,-0.6632988452911377,-0.6406657695770264
+learned,eiffel-1,encoded,15,Offset Y,-0.6206805109977722,-0.565309464931488
+learned,eiffel-1,encoded,16,Offset Z,0.4819609522819519,0.2910171151161194
+geometry,neuschwanstein-0,input,1,Offset X,0.9999999403953552,1.0
+geometry,neuschwanstein-0,input,2,Offset Y,0.9999999403953552,1.000000238418579
+geometry,neuschwanstein-0,input,3,Offset Z,1.0000001192092896,0.9999997615814209
+geometry,neuschwanstein-0,input,4,Distance to query,1.0000003576278687,0.9999997615814209
+geometry,neuschwanstein-0,input,5,Distance rank,1.0,1.000000238418579
+geometry,neuschwanstein-0,input,6,Distance to centroid,1.000000238418579,1.0
+geometry,neuschwanstein-0,input,7,Distance to fitted plane,0.9999998211860657,0.9999998807907104
+geometry,neuschwanstein-0,input,8,Closest other neighbor,1.0000001192092896,0.9999997615814209
+geometry,neuschwanstein-0,input,9,Largest variance share,1.0,1.0
+geometry,neuschwanstein-0,input,10,Middle variance share,0.9999999403953552,0.9999999403953552
+geometry,neuschwanstein-0,input,11,Smallest variance share,0.9999997615814209,0.9999997615814209
+geometry,neuschwanstein-0,input,12,Linearity,1.0,1.0000001192092896
+geometry,neuschwanstein-0,input,13,Planarity,1.0000001192092896,1.0
+geometry,neuschwanstein-0,input,14,Query distance to plane,0.9999998807907104,1.000000238418579
+geometry,neuschwanstein-0,input,15,Neighborhood radius,0.9999998807907104,1.0000001192092896
+geometry,neuschwanstein-0,input,16,Mean query distance,0.9999998211860657,1.0
+geometry,neuschwanstein-0,encoded,1,Offset X,0.8436275720596313,0.892543375492096
+geometry,neuschwanstein-0,encoded,2,Offset Y,0.8298295736312866,0.6921575665473938
+geometry,neuschwanstein-0,encoded,3,Offset Z,0.46257102489471436,0.5243828892707825
+geometry,neuschwanstein-0,encoded,4,Offset X,-0.6541653275489807,-0.530052900314331
+geometry,neuschwanstein-0,encoded,5,Distance rank,0.7056599855422974,0.7264050245285034
+geometry,neuschwanstein-0,encoded,6,Mean query distance,-0.33509060740470886,-0.13057422637939453
+geometry,neuschwanstein-0,encoded,7,Distance to fitted plane,0.38319122791290283,0.5933117866516113
+geometry,neuschwanstein-0,encoded,8,Closest other neighbor,0.5036578178405762,0.6297001242637634
+geometry,neuschwanstein-0,encoded,9,Largest variance share,0.8463138341903687,0.7733521461486816
+geometry,neuschwanstein-0,encoded,10,Offset X,0.6242941617965698,0.6201267838478088
+geometry,neuschwanstein-0,encoded,11,Offset X,0.7254853844642639,0.13653971254825592
+geometry,neuschwanstein-0,encoded,12,Offset Y,-0.5563256144523621,-0.5748695731163025
+geometry,neuschwanstein-0,encoded,13,Planarity,0.6879794597625732,0.672877848148346
+geometry,neuschwanstein-0,encoded,14,Query distance to plane,0.765931248664856,0.897586464881897
+geometry,neuschwanstein-0,encoded,15,Neighborhood radius,0.8998981714248657,0.8300561904907227
+geometry,neuschwanstein-0,encoded,16,Mean query distance,0.837195634841919,0.5978274941444397
+geometry,neuschwanstein-1,input,1,Offset X,0.9999999403953552,0.9999998807907104
+geometry,neuschwanstein-1,input,2,Offset Y,0.9999999403953552,0.9999999403953552
+geometry,neuschwanstein-1,input,3,Offset Z,1.0000001192092896,1.0000001192092896
+geometry,neuschwanstein-1,input,4,Distance to query,1.0000003576278687,0.9999998807907104
+geometry,neuschwanstein-1,input,5,Distance rank,1.0,1.0
+geometry,neuschwanstein-1,input,6,Distance to centroid,1.000000238418579,1.0
+geometry,neuschwanstein-1,input,7,Distance to fitted plane,0.9999998211860657,1.0000001192092896
+geometry,neuschwanstein-1,input,8,Closest other neighbor,1.0000001192092896,0.9999998211860657
+geometry,neuschwanstein-1,input,9,Largest variance share,1.0,1.0
+geometry,neuschwanstein-1,input,10,Middle variance share,0.9999999403953552,1.0
+geometry,neuschwanstein-1,input,11,Smallest variance share,0.9999997615814209,0.9999997615814209
+geometry,neuschwanstein-1,input,12,Linearity,1.0,1.0
+geometry,neuschwanstein-1,input,13,Planarity,1.0000001192092896,0.9999999403953552
+geometry,neuschwanstein-1,input,14,Query distance to plane,0.9999998807907104,1.0
+geometry,neuschwanstein-1,input,15,Neighborhood radius,0.9999998807907104,1.0000001192092896
+geometry,neuschwanstein-1,input,16,Mean query distance,0.9999998211860657,0.9999998211860657
+geometry,neuschwanstein-1,encoded,1,Offset X,0.8436275720596313,0.8669101595878601
+geometry,neuschwanstein-1,encoded,2,Offset Y,0.8298295736312866,0.7507220506668091
+geometry,neuschwanstein-1,encoded,3,Offset Z,0.46257102489471436,0.7267577648162842
+geometry,neuschwanstein-1,encoded,4,Offset X,-0.6541653275489807,-0.4608190059661865
+geometry,neuschwanstein-1,encoded,5,Distance rank,0.7056599855422974,0.7264544367790222
+geometry,neuschwanstein-1,encoded,6,Mean query distance,-0.33509060740470886,-0.08262571692466736
+geometry,neuschwanstein-1,encoded,7,Distance to fitted plane,0.38319122791290283,0.6969892978668213
+geometry,neuschwanstein-1,encoded,8,Closest other neighbor,0.5036578178405762,0.6004072427749634
+geometry,neuschwanstein-1,encoded,9,Largest variance share,0.8463138341903687,0.7184232473373413
+geometry,neuschwanstein-1,encoded,10,Offset X,0.6242941617965698,0.3020147383213043
+geometry,neuschwanstein-1,encoded,11,Offset X,0.7254853844642639,0.052985548973083496
+geometry,neuschwanstein-1,encoded,12,Offset Y,-0.5563256144523621,-0.6152118444442749
+geometry,neuschwanstein-1,encoded,13,Planarity,0.6879794597625732,0.5193308591842651
+geometry,neuschwanstein-1,encoded,14,Query distance to plane,0.765931248664856,0.7211039066314697
+geometry,neuschwanstein-1,encoded,15,Neighborhood radius,0.8998981714248657,0.5777169466018677
+geometry,neuschwanstein-1,encoded,16,Mean query distance,0.837195634841919,0.5810112357139587
+geometry,eiffel-1,input,1,Offset X,0.9999999403953552,1.0
+geometry,eiffel-1,input,2,Offset Y,0.9999999403953552,0.9999998807907104
+geometry,eiffel-1,input,3,Offset Z,1.0000001192092896,1.000000238418579
+geometry,eiffel-1,input,4,Distance to query,1.0000003576278687,1.0
+geometry,eiffel-1,input,5,Distance rank,1.0,1.0
+geometry,eiffel-1,input,6,Distance to centroid,1.000000238418579,0.9999998211860657
+geometry,eiffel-1,input,7,Distance to fitted plane,0.9999998211860657,1.0
+geometry,eiffel-1,input,8,Closest other neighbor,1.0000001192092896,1.0000001192092896
+geometry,eiffel-1,input,9,Largest variance share,1.0,1.0
+geometry,eiffel-1,input,10,Middle variance share,0.9999999403953552,0.9999997615814209
+geometry,eiffel-1,input,11,Smallest variance share,0.9999997615814209,0.9999999403953552
+geometry,eiffel-1,input,12,Linearity,1.0,1.0000003576278687
+geometry,eiffel-1,input,13,Planarity,1.0000001192092896,1.0000001192092896
+geometry,eiffel-1,input,14,Query distance to plane,0.9999998807907104,1.000000238418579
+geometry,eiffel-1,input,15,Neighborhood radius,0.9999998807907104,1.000000238418579
+geometry,eiffel-1,input,16,Mean query distance,0.9999998211860657,0.9999999403953552
+geometry,eiffel-1,encoded,1,Offset X,0.8436275720596313,0.8102534413337708
+geometry,eiffel-1,encoded,2,Offset Y,0.8298295736312866,0.8362212181091309
+geometry,eiffel-1,encoded,3,Offset Z,0.46257102489471436,0.6599124073982239
+geometry,eiffel-1,encoded,4,Offset X,-0.6541653275489807,-0.4878573715686798
+geometry,eiffel-1,encoded,5,Distance rank,0.7056599855422974,0.6947535872459412
+geometry,eiffel-1,encoded,6,Mean query distance,-0.33509060740470886,-0.021474381908774376
+geometry,eiffel-1,encoded,7,Distance to fitted plane,0.38319122791290283,0.666673481464386
+geometry,eiffel-1,encoded,8,Closest other neighbor,0.5036578178405762,0.5811092853546143
+geometry,eiffel-1,encoded,9,Largest variance share,0.8463138341903687,0.734461784362793
+geometry,eiffel-1,encoded,10,Offset X,0.6242941617965698,0.22745361924171448
+geometry,eiffel-1,encoded,11,Offset X,0.7254853844642639,0.35561510920524597
+geometry,eiffel-1,encoded,12,Offset Y,-0.5563256144523621,-0.4428653419017792
+geometry,eiffel-1,encoded,13,Planarity,0.6879794597625732,0.45716729760169983
+geometry,eiffel-1,encoded,14,Query distance to plane,0.765931248664856,0.6925652623176575
+geometry,eiffel-1,encoded,15,Neighborhood radius,0.8998981714248657,0.7409548163414001
+geometry,eiffel-1,encoded,16,Mean query distance,0.837195634841919,0.7054244875907898

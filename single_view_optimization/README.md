@@ -49,3 +49,11 @@ python single_view_optimization/continue_run.py \
 ```
 
 `report.md` 汇总续跑数据。CPU/GPU 场景阶段对比用 CUDA 同步的整帧计时，`stage_times.py` 则在保存的真实查询上用 CUDA Event 测主网络中的分段时间。蒸馏的教师一致性指标与真实几何占据精度是两个独立指标。
+
+### 续跑结果
+
+五个视点中，优化后的 FP32 场景汇总在默认筛选、关闭筛选和监督占据三个路径下都与旧实现逐位一致。整帧延迟降幅中位数为 2.37%，PyTorch 峰值分配降幅中位数为 23.08%。显存收益随视点而异，首个 Neuschwanstein 视点从 1189.8 MiB 降至 743.6 MiB，密集的 Eiffel 视点从 1335.0 MiB 降至 1332.8 MiB。
+
+叠加 FP16 memory-efficient SDPA 后，整帧延迟降幅中位数为 20.51%，Eiffel 从 2527.6 ms 降至 1725.5 ms。Eiffel 的分阶段纯网络计时中，FP32 局部 Transformer 占约 87%，预测头线性层占约 2.4%。使用 SDPA 后，局部阶段从约 1981 ms 降至约 1251 ms。这解释了为什么只剪预测头没有带来明显的网络加速。
+
+25% 通道剪枝蒸馏后，Neuschwanstein 和 Eiffel 留出视点的阈值翻转率分别从 28.93% 降至 6.27%、从 11.47% 降至 5.11%。此比较按原始模型输出衡量，蒸馏头仅作为研究对照。

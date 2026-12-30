@@ -1677,10 +1677,12 @@ def compute_scene_occupancy_probability_field(params, macarons, camera,
 
     oof_X_world = proxy_scene.proxy_points[oof_mask]
     world_points.append(oof_X_world)
-    harmonics.append(torch.zeros(len(oof_X_world), params.n_harmonics, device=device))
     probabilities.append(proxy_scene.proxy_proba[oof_mask])
 
-    return torch.cat(world_points), torch.cat(harmonics), torch.cat(probabilities)
+    view_harmonics = torch.cat(harmonics)
+    if len(oof_X_world):
+        view_harmonics = torch.nn.functional.pad(view_harmonics, (0, 0, 0, len(oof_X_world)))
+    return torch.cat(world_points), view_harmonics, torch.cat(probabilities)
 
 
 def get_curriculum_sampling_distances(params, surface_scene, proxy_scene):

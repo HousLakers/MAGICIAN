@@ -1649,9 +1649,8 @@ def compute_scene_occupancy_probability_field(params, macarons, camera,
             # Compute view harmonics from view state vectors
             cell_view_states = move_view_state_to_view_space(
                 proxy_scene.view_states[cell_indices].view(1, cell_X.shape[1], params.n_view_state_cameras),
-                                                             prediction_camera,
-                                                             n_elev=params.view_state_n_elev,
-                                                             n_azim=params.view_state_n_azim)
+                prediction_camera, n_elev=params.view_state_n_elev, n_azim=params.view_state_n_azim,
+            )
             cell_view_harmonics = compute_view_harmonics(cell_view_states,
                                                          base_harmonics, h_polar, h_azim,
                                                          params.view_state_n_elev, params.view_state_n_azim)

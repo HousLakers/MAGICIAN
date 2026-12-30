@@ -203,6 +203,10 @@ def main():
     for name, predefined in (("learned", False), ("geometry", True)):
         torch.manual_seed(23)
         synthetic_model = make_model(teacher, predefined, synthetic_train["geometry"], device)
+        synthetic_model.local_weights = torch.nn.Parameter(
+            torch.randn_like(synthetic_model.local_weights) * 0.02
+        )
+        synthetic_model.tail = torch.nn.Sequential(torch.nn.Linear(512, 1), torch.nn.Sigmoid()).to(device)
         print(f"Synthetic calibration: {name}", flush=True)
         fit(synthetic_model, synthetic_train, 12, device)
         synthetic = metrics(score(synthetic_model, synthetic_test), synthetic_test["target"])

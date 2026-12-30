@@ -63,6 +63,23 @@ def main():
         "再记录留出视点的相关系数。单通道对应关系和联合线性探针分别保存在 CSV 与 JSON。"
         "交互图展示该查询中第一尺度的编码前后激活、两个编码块的注意力，以及第一块的权重连接。"
         "点击通道干预会屏蔽该尺度八个近邻的同一通道。",
+        "", "| 模型 | 编码前跨视点相关的通道 | 编码后跨视点相关的通道 |",
+        "| --- | ---: | ---: |",
+    ])
+    for name, row in metrics.items():
+        views = list(row["geometry_probes"].values())
+        stable = []
+        for stage in ("input", "encoded"):
+            stable.append(sum(
+                all(abs(view[stage]["channels"][channel]["test_r"]) >= 0.5
+                    and view[stage]["channels"][channel]["test_r"] * view[stage]["channels"][channel]["train_r"] > 0
+                    for view in views)
+                for channel in range(16)
+            ))
+        report.append(f"| {name} | {stable[0]}/16 | {stable[1]}/16 |")
+    report.extend([
+        "", "每一通道先在训练数据选一个候选概念。三个留出视点都满足绝对相关系数至少 0.5、方向与训练时一致，才计入表中。"
+        "这项筛选衡量跨视点的相关性，遮蔽实验衡量对具体占据预测的影响。",
         "",
         "- [打开独立交互页](dashboard.html)",
         "- [通道证据表](channel-evidence.csv)",

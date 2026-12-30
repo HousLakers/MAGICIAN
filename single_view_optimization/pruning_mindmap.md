@@ -40,6 +40,11 @@ mindmap
       屏蔽通道后比较输出变化
       少数样本的大变化会被平均值稀释
       在留出视点检查占据分数和阈值翻转
+    几何可解释性
+      查看单通道何时强烈激活
+      用线性探针读取平面性等概念
+      通过干预检查概念对占据输出的影响
+      比较 128 32 16 维表示保留的概念
 ```
 
 ## FFN 的矩阵乘法
@@ -94,3 +99,11 @@ FFN 是 Feed-Forward Network，即前馈网络。原始 Transformer 为每个位
 SCONE 是主动三维探索方法，包含占据预测和可见覆盖预测。MACARONS 在这条研究路线中引入 RGB 深度预测和在线自监督。本仓库的 MAGICIAN 规划流程调用占据模型，并用其预测构造想象高斯来评估候选路径。[SCONE](https://arxiv.org/abs/2208.10449) · [MACARONS](https://arxiv.org/abs/2303.03315) · [MAGICIAN](https://arxiv.org/abs/2603.22650)
 
 现有蒸馏脚本让 `128 → 192 → 128` 的学生 FFN 学习 `128 → 256 → 128` 教师 FFN 的 128 维输出。若学生整个编码器缩至 96 维，可以让两套模型处理相同的点云、查询坐标和视角特征，在最终每个查询点的占据分数上计算蒸馏损失。这样内部宽度或编码器层数可以不同，训练目标仍能按查询点直接对应。[现有局部蒸馏脚本](distill_local_ffn.py)
+
+## 几何特征的可解释性
+
+交换 FFN 的两个隐藏通道，同时交换第一层对应行、偏置和第二层对应列，整个 FFN 的输出保持相同。通道编号因此可以随参数表示变化。解释模型时，可以检查单通道的高激活样本，也可以从整个特征向量中读取几何信息，再验证读出的概念是否影响占据预测。[Network Dissection](https://netdissect.csail.mit.edu/) · [Understanding intermediate layers using linear classifier probes](https://arxiv.org/abs/1610.01644) · [Testing with Concept Activation Vectors](https://proceedings.mlr.press/v80/kim18d.html)
+
+可以先冻结原版 `SconeOcc`，保存点嵌入、首个 Transformer 块后以及池化后的特征。对单尺度邻域计算局部平面性和近邻距离，在线性探针上比较原始相对坐标、随机初始化编码和训练后编码。按场景留出测试。探针读出一个概念后，用遮挡通道、小幅改变概念方向等实验复查预测敏感性。[Challenging Common Assumptions in the Unsupervised Learning of Disentangled Representations](https://proceedings.mlr.press/v97/locatello19a.html)
+
+窄模型可以比较 128、32、16 维点特征在相同任务上的占据表现和几何探针分数。另一种实验是在同一位置加入 32 或 16 维瓶颈，只调整这段表示。若希望指定某几维表达可测几何量，可以给这些维度加入额外的概念监督。宽度、探针读出能力和预测对干预的敏感性各有各的测量指标。

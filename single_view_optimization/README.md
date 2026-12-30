@@ -71,3 +71,16 @@ python single_view_optimization/continue_run.py \
 续跑产物位于 `runs/ffn-followup/`。`replay.py --mode sdpa --local-ffn-checkpoint <checkpoint>` 可加载蒸馏后的较小结构并对保存的真实网格输入复测。
 
 `k=15` 的整帧复测使用每个配置六次热运行。与 `k=16` 相比，Pantheon 中位时间约从 712 ms 降至 677 ms，Eiffel 从 1735 ms 降至 1715 ms。两场景的网络查询量和整帧峰值显存一致。汇总数据见 `runs/ffn-followup/summary.json`。
+
+### 权重范数与激活贡献剪枝
+
+六个局部 FFN 各保留 192 个隐藏通道。权重范数组按第一层对应行的 L2 范数乘第二层对应列的 L2 范数排序。激活贡献组用 Bridge 和 Pantheon 的教师激活，按平均绝对激活乘第二层列的 L2 范数排序。两组使用相同的样本与 60 轮局部蒸馏预算。以下是留出视点对原 FP32 模型的阈值翻转率。
+
+| 视点 | 阶段 | 权重范数全体 | 激活贡献全体 | 权重范数近阈值 | 激活贡献近阈值 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Neuschwanstein | 刚剪完 | 9.12% | 3.16% | 54.44% | 26.63% |
+| Eiffel | 刚剪完 | 4.44% | 2.49% | 42.01% | 36.68% |
+| Neuschwanstein | 蒸馏后 | 0.31% | 0.41% | 3.55% | 4.73% |
+| Eiffel | 蒸馏后 | 0.59% | 0.78% | 12.76% | 16.01% |
+
+近阈值子集按原 FP32 分数与 0.5 的距离不超过 0.05 筛选。激活贡献在两个留出视点都降低了刚剪完时的翻转率，蒸馏后两组全体翻转率均低于 1%。本轮每种方法各训练一次，结果用于解释本轮对照。原始数据和 checkpoint 在 `runs/pruning-importance/`。用 `distill_local_ffn.py --importance weight` 或 `--importance activation` 构建模型，用 `replay.py --threshold-band 0.05` 复测阈值附近的查询点。[几何可解释性阅读与实验思路](pruning_mindmap.md#几何可解释性)

@@ -71,7 +71,8 @@ class Block(nn.Module):
         self.norm1 = nn.LayerNorm(width)
         self.norm2 = nn.LayerNorm(width)
         self.attention = Attention(config)
-        self.ffn = nn.Sequential(nn.Linear(width, 32), nn.GELU(), nn.Linear(32, width))
+        hidden = config["ffn_hidden"]
+        self.ffn = nn.Sequential(nn.Linear(width, hidden), nn.GELU(), nn.Linear(hidden, width))
 
     def forward(self, points, inspect=False):
         update, weights = self.attention(self.norm1(points), inspect)

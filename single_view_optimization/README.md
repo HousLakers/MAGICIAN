@@ -35,3 +35,17 @@ Tensor Core 精度实验纳入本轮。TensorRT 部署、结构改变后的完�
 `overnight.py` 顺序调用真实场景采集和网络回放，将状态写入 `status.jsonl`，持续汇总 `frames.csv` 和 `replay.csv`。运行结束时写入 `ranking.json` 与 `finished.json`。用同一运行目录重启时会复用已完成的实验产物。空视点会尝试同一场景的其他预设起点，显存或运行失败时会尝试较小的查询分块。
 
 回放对每个固定网格按相同种子重新采样，便于做版本配对。整帧数据则按原始流程初始化和采样。自动复测优先选回放提速且最差视点的阈值翻转率不超过 1% 的组合。判定依据是对原权重输出的一致性，本轮没有配置独立真值标签集。
+
+## 首轮结果与续跑
+
+首轮在五个真实视点完成候选筛选。FP16 memory-efficient SDPA 的纯网络中位提速为 1.53 倍，五个视点中最差阈值翻转率约 0.05%。整帧同样需要网格构建、视角编码和结果汇总，收益随视点查询量变化。单纯对首层隐层做 25% 结构化剪枝，在首轮只有约 1.01 倍网络速度，且输出变化明显。
+
+续跑用相同的真实相机配置比较原始占据场实现、等价的索引与分配优化、以及叠加 SDPA 的版本。它还用两个场景拟合剪枝后的头，并在另外两个场景验证教师分数一致性。实验脚本如下。
+
+```bash
+python single_view_optimization/continue_run.py \
+  single_view_optimization/runs/continuation-20261230 \
+  --source single_view_optimization/runs/overnight-20261230
+```
+
+`report.md` 汇总续跑数据。CPU/GPU 场景阶段对比用 CUDA 同步的整帧计时，`stage_times.py` 则在保存的真实查询上用 CUDA Event 测主网络中的分段时间。蒸馏的教师一致性指标与真实几何占据精度是两个独立指标。

@@ -89,13 +89,14 @@ def timing(model, view):
 def representations(model, data, limit=4096):
     inputs = []
     encoded = []
-    for start in range(0, min(len(data["target"]), limit), 512):
-        span = slice(start, min(start + 512, limit))
-        _, traces = model(data["offsets"][span], data["fixed"][span], data["geometry"][span], inspect=True)
+    selected = torch.randperm(len(data["target"]), generator=torch.Generator().manual_seed(38))[:limit]
+    selected = selected.to(data["target"].device)
+    for batch in selected.split(512):
+        _, traces = model(data["offsets"][batch], data["fixed"][batch], data["geometry"][batch], inspect=True)
         before, after, _ = traces[0]
         inputs.append(before.flatten(0, 1))
         encoded.append(after.flatten(0, 1))
-    return [torch.cat(inputs), torch.cat(encoded)], data["geometry"][:limit, 0].flatten(0, 1)
+    return [torch.cat(inputs), torch.cat(encoded)], data["geometry"][selected, 0].flatten(0, 1)
 
 
 def probe(train_features, target, test_features, truth):

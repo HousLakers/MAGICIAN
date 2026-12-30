@@ -42,6 +42,7 @@ canvas{width:100%;height:280px;display:block;background:#111d20;border-radius:8p
 const $ = id => document.getElementById(id);
 const d = JSON.parse($("experiment").textContent);
 const controls = ["model","view","sample","block","head","point","stage","layer"];
+const conceptNames = ["X 偏移","Y 偏移","Z 偏移","到查询点的距离","距离排名","到质心的距离","到拟合平面的距离","点的最近邻距离","最大方差占比","中间方差占比","最小方差占比","线性度","平面度","查询点到平面的距离","邻域半径","到查询点的平均距离"];
 let channel=0, blocked=false, pitch=.3, yaw=.45, clicked=null, projected=[], neurons=[], drag=null;
 const names={learned:"自由学习",geometry:"预定义几何",Q:"Q 投影",K:"K 投影",V:"V 投影",out:"注意力输出投影",ffn1:"FFN 第一层",ffn2:"FFN 第二层",embedding1:"点嵌入第一层",embedding2:"点嵌入第二层"};
 function options(id, items){
@@ -115,8 +116,10 @@ function render(){
  }));
  const label=model.labels[stage][view][channel];
  const defined=$("model").value==="geometry"&&stage==="input";
- $("concept").textContent=defined ? "预定义通道 · "+d.concepts[channel] :
-   "分析对象 · "+label.concept+" · 训练相关 r = "+label.train_r.toFixed(2)+"，本视点 r = "+label.test_r.toFixed(2);
+ const stable=Math.abs(label.test_r)>=0.5 && Math.sign(label.train_r)===Math.sign(label.test_r);
+ const concept=conceptNames[d.concepts.indexOf(label.concept)] || label.concept;
+ $("concept").textContent=defined ? "预定义通道 · "+conceptNames[channel] :
+   (stable?"与几何量相关 · ":"候选含义，证据较弱 · ")+concept+" · 训练相关 r = "+label.train_r.toFixed(2)+"，本视点 r = "+label.test_r.toFixed(2);
  $("intervene").setAttribute("aria-pressed",blocked);
 }
 options("model",Object.keys(d.models).map(x=>[x,names[x]]));

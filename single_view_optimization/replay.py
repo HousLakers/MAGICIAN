@@ -106,7 +106,7 @@ def prune_local_ffn(model, ratio):
 
 def configure(model, mode, output):
     dtype = None
-    sdpa_modes = ("sdpa", "sdpa-k8", "sdpa-k12", "sdpa-k14", "sdpa-seq1024")
+    sdpa_modes = ("sdpa", "sdpa-k8", "sdpa-k12", "sdpa-k14", "sdpa-k15", "sdpa-seq1024")
     if mode == "tf32":
         torch.set_float32_matmul_precision("high")
     elif mode in sdpa_modes or mode in ("fp16", "fp16-k8"):
@@ -138,7 +138,7 @@ def configure(model, mode, output):
         model.seq_len = 512
     elif mode in ("k8", "fp16-k8", "sdpa-k8"):
         model.k_for_knn = 8
-    elif mode in ("sdpa-k12", "sdpa-k14"):
+    elif mode in ("sdpa-k12", "sdpa-k14", "sdpa-k15"):
         model.k_for_knn = int(mode.removeprefix("sdpa-k"))
     elif mode in ("prune25", "prune50", "mask25", "prune25-fp16"):
         ratio = 0.5 if mode == "prune50" else 0.25
@@ -176,8 +176,14 @@ def run(args):
         largest = max(captures, key=lambda case: case[1].shape[1])
         profile_case(model, tuple(t.to(device) for t in largest), args.output)
     dtype = configure(model, args.mode, args.output)
-    if args.local_ffn_prune:
-        prune_local_ffn(model, args.local_ffn_prune)
+    ratio = args.local_ffn_prune
+    if args.local_ffn_checkpoint is not None:
+        checkpoint = torch.load(args.local_ffn_checkpoint, map_location="cpu", weights_only=True)
+        ratio = checkpoint["ratio"]
+        prune_local_ffn(model, ratio)
+        model.load_state_dict(checkpoint["state_dict"], strict=True)
+    elif ratio:
+        prune_local_ffn(model, ratio)
     timings = []
     expected_count = 0
     intersection = union = flips = total = 0
@@ -225,8 +231,9 @@ def run(args):
         "threshold_flip_fraction": flips / total,
         "occupied_set_iou": intersection / union if union else 1.0,
     }
-    if args.local_ffn_prune:
-        row["local_ffn_prune"] = args.local_ffn_prune
+    if ratio:
+        row["local_ffn_prune"] = ratio
+        row["distilled"] = args.local_ffn_checkpoint is not None
     args.output.write_text(json.dumps(row, indent=2) + "\n")
     print(json.dumps(row), flush=True)
 
@@ -237,10 +244,12 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--mode", required=True, choices=(
         "fp32", "tf32", "fp16", "bf16", "sdpa", "pytorch3d-knn", "seq1024", "seq512",
-        "sdpa-k8", "sdpa-k12", "sdpa-k14", "sdpa-seq1024",
+        "sdpa-k8", "sdpa-k12", "sdpa-k14", "sdpa-k15", "sdpa-seq1024",
         "k8", "fp16-k8", "tiled-knn", "scale2", "depth1", "prune25", "prune50", "mask25", "prune25-fp16", "compile-head",
     ))
-    parser.add_argument("--local-ffn-prune", type=float, choices=(0.125, 0.25), default=0)
+    local = parser.add_mutually_exclusive_group()
+    local.add_argument("--local-ffn-prune", type=float, choices=(0.125, 0.25), default=0)
+    local.add_argument("--local-ffn-checkpoint", type=Path)
     parser.add_argument("--profile", action="store_true")
     parser.add_argument("--repeats", type=int, default=5)
     with torch.inference_mode():

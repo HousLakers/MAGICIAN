@@ -180,6 +180,7 @@ def main():
     parser.add_argument("--train-queries", type=int, default=12000)
     parser.add_argument("--test-queries", type=int, default=16000)
     parser.add_argument("--epochs", type=int, default=25)
+    parser.add_argument("--reuse-trained", action="store_true", help="regenerate probes and visualizations")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda")
@@ -200,23 +201,31 @@ def main():
     test = {v: views[v] for v in TEST}
     synthetic_train = synthetic_data(41, 8192, device)
     synthetic_test = synthetic_data(42, 4096, device)
+    previous = json.loads((args.output / "metrics.json").read_text()) if args.reuse_trained else {}
     reports, visualization = {}, {"concepts": CONCEPTS, "models": {}}
     for name, predefined in (("learned", False), ("geometry", True)):
         torch.manual_seed(23)
-        synthetic_model = make_model(teacher, predefined, synthetic_train["geometry"], device)
-        synthetic_model.local_weights = torch.nn.Parameter(
-            torch.randn_like(synthetic_model.local_weights) * 0.02
-        )
-        synthetic_model.tail = torch.nn.Sequential(torch.nn.Linear(512, 1), torch.nn.Sigmoid()).to(device)
-        print(f"Synthetic calibration: {name}", flush=True)
-        fit(synthetic_model, synthetic_train, 30, device)
-        synthetic = metrics(score(synthetic_model, synthetic_test), synthetic_test["target"])
-        del synthetic_model
-        torch.manual_seed(23)
         student = make_model(teacher, predefined, train["geometry"], device)
-        print(f"Real data: {name}", flush=True)
-        fit(student, train, args.epochs, device)
-        torch.save({"model": student.state_dict(), "predefined": predefined}, args.output / f"{name}.pth")
+        checkpoint = args.output / f"{name}.pth"
+        if args.reuse_trained:
+            state = torch.load(checkpoint, map_location=device, weights_only=True)
+            student.load_state_dict(state["model"], strict=True)
+            student.eval()
+            synthetic = previous[name]["synthetic_truth"]
+        else:
+            torch.manual_seed(23)
+            synthetic_model = make_model(teacher, predefined, synthetic_train["geometry"], device)
+            synthetic_model.local_weights = torch.nn.Parameter(
+                torch.randn_like(synthetic_model.local_weights) * 0.02
+            )
+            synthetic_model.tail = torch.nn.Sequential(torch.nn.Linear(512, 1), torch.nn.Sigmoid()).to(device)
+            print(f"Synthetic calibration: {name}", flush=True)
+            fit(synthetic_model, synthetic_train, 30, device)
+            synthetic = metrics(score(synthetic_model, synthetic_test), synthetic_test["target"])
+            del synthetic_model
+            print(f"Real data: {name}", flush=True)
+            fit(student, train, args.epochs, device)
+            torch.save({"model": student.state_dict(), "predefined": predefined}, checkpoint)
         train_features, target = representations(student, train)
         comparison = {}
         probes = {}

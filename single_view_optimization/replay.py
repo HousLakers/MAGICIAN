@@ -260,6 +260,8 @@ if __name__ == "__main__":
     local.add_argument("--local-ffn-prune", type=float, choices=(0.125, 0.25), default=0)
     local.add_argument("--local-ffn-checkpoint", type=Path)
     parser.add_argument("--profile", action="store_true")
+    parser.add_argument("--threshold-band", type=float,
+                        help="also report threshold flips within this distance from 0.5")
     parser.add_argument("--repeats", type=int, default=5)
     with torch.inference_mode():
         run(parser.parse_args())

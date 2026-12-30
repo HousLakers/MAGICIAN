@@ -1577,12 +1577,9 @@ def compute_scene_occupancy_probability_field(params, macarons, camera,
         view_harmonics has shape (N, n_view_harmonics)
         occ_probs has shape (N, 1)
     """
-    # Initialize variables
-    n_empty_cell = 0
-    X_world = torch.zeros(0, 3, device=device)
-    view_harmonics = torch.zeros(0, params.n_harmonics, device=device)
-    # view_states = torch.zeros(0, params.view_state_n_elev * params.view_state_n_azim, device=device)
-    occ_probs = torch.zeros(0, 1, device=device)
+    world_points = [torch.zeros(0, 3, device=device)]
+    harmonics = [torch.zeros(0, params.n_harmonics, device=device)]
+    probabilities = [torch.zeros(0, 1, device=device)]
 
     # ----------Step 1--------------------------------------------------------------------------------------------------
     # Goal: We predict a probability for each proxy point that appeared in a camera field of view.
@@ -1619,12 +1616,11 @@ def compute_scene_occupancy_probability_field(params, macarons, camera,
 
         # Compute the proxy points in the cell and the corresponding view state vectors
         _, cell_X_indices = proxy_scene.get_pt_cloud_from_cells(proxy_cell, return_features=True)
-        # Filter the proxy points using the pseudo-GT occupancy values
+        # Match the ascending, deduplicated order produced by the previous boolean mask.
+        cell_indices = torch.unique(cell_X_indices.flatten().long(), sorted=True)
         if use_supervision_occ_mask:
-            cell_X_mask = proxy_scene.get_proxy_mask_from_indices(cell_X_indices) * occ_mask
-        else:
-            cell_X_mask = proxy_scene.get_proxy_mask_from_indices(cell_X_indices)
-        cell_X_world = proxy_scene.proxy_points[cell_X_mask]
+            cell_indices = cell_indices[occ_mask[cell_indices]]
+        cell_X_world = proxy_scene.proxy_points[cell_indices]
 
         # Predictions are made in first camera view space, centered on the cell and normalized in the neighborhood
         if prediction_camera is None:
@@ -1651,11 +1647,8 @@ def compute_scene_occupancy_probability_field(params, macarons, camera,
                                                         prediction_box_diag=prediction_box_diag).view(1, -1, 3)
 
             # Compute view harmonics from view state vectors
-            cell_view_states = move_view_state_to_view_space(proxy_scene.view_states[cell_X_mask.view(-1).bool()
-                                                                                     ].view(1,
-                                                                                            cell_X.shape[1],
-                                                                                            params.n_view_state_cameras
-                                                                                            ),
+            cell_view_states = move_view_state_to_view_space(
+                proxy_scene.view_states[cell_indices].view(1, cell_X.shape[1], params.n_view_state_cameras),
                                                              prediction_camera,
                                                              n_elev=params.view_state_n_elev,
                                                              n_azim=params.view_state_n_azim)
@@ -1666,44 +1659,29 @@ def compute_scene_occupancy_probability_field(params, macarons, camera,
             # Compute Occupancy Probability
             if use_supervision_occ_instead_of_predicted:
                 # cell_occ_probs = torch.ones(len(cell_X), 1, device=device)
-                cell_occ_probs = proxy_scene.proxy_supervision_occ[cell_X_mask]
+                cell_occ_probs = proxy_scene.proxy_supervision_occ[cell_indices]
             else:
                 cell_occ_probs = compute_occupancy_probability(macarons=macarons,
                                                                pc=cell_pc, X=cell_X,
                                                                view_harmonics=cell_view_harmonics,
                                                                max_points_per_pass=20000).view(-1, 1)  # todo: Increase max_points_per_pass?
 
-            X_world = torch.vstack((X_world, cell_X_world.view(-1, 3)))
-            view_harmonics = torch.vstack((view_harmonics, cell_view_harmonics.view(-1, params.n_harmonics)))
-            occ_probs = torch.vstack((occ_probs, cell_occ_probs))
+            world_points.append(cell_X_world.view(-1, 3))
+            harmonics.append(cell_view_harmonics.view(-1, params.n_harmonics))
+            probabilities.append(cell_occ_probs)
 
-            # Update proba values in proxy scene
-            proxy_scene.proxy_proba[cell_X_mask.view(-1).bool()] = cell_occ_probs
-
-        else:
-            n_empty_cell += 1
+            proxy_scene.proxy_proba[cell_indices] = cell_occ_probs
 
     # ----------Step 2--------------------------------------------------------------------------------------------------
     # Goal: We gather all points that stayed out of field, with a probability set to a default value (=0.5).
     oof_mask = (proxy_scene.out_of_field > 0.)[..., 0]
 
     oof_X_world = proxy_scene.proxy_points[oof_mask]
-    oof_view_states = proxy_scene.view_states[oof_mask]
-    # print("oof_view_state:", oof_view_states.shape)
-    # oof_view_harmonics = compute_view_harmonics(oof_view_states.view(1,
-    #                                                                  len(oof_X_world),
-    #                                                                  params.n_view_state_cameras),
-    #                                             base_harmonics, h_polar, h_azim,
-    #                                             params.view_state_n_elev, params.view_state_n_azim)  # change this
-    oof_view_harmonics = torch.zeros(1, len(oof_X_world), params.n_harmonics, device=device)
-    # print("oof_view_harmonics:", oof_view_harmonics.shape)
-    oof_occ_probs = proxy_scene.proxy_proba[oof_mask]
+    world_points.append(oof_X_world)
+    harmonics.append(torch.zeros(len(oof_X_world), params.n_harmonics, device=device))
+    probabilities.append(proxy_scene.proxy_proba[oof_mask])
 
-    X_world = torch.vstack((X_world, oof_X_world))
-    view_harmonics = torch.vstack((view_harmonics, oof_view_harmonics.view(-1, params.n_harmonics)))
-    occ_probs = torch.vstack((occ_probs, oof_occ_probs))
-
-    return X_world, view_harmonics, occ_probs
+    return torch.cat(world_points), torch.cat(harmonics), torch.cat(probabilities)
 
 
 def get_curriculum_sampling_distances(params, surface_scene, proxy_scene):

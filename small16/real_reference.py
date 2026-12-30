@@ -50,13 +50,12 @@ def capture_camera(params, settings, mesh, pose, device, output):
     return camera, load_current_frame_perfect_depth(camera, device)
 
 
-def reference_flags(points, camera, frame):
-    fov = camera.fov_camera
+def reference_flags(points, camera, fov, depth):
     projected = fov.get_full_projection_transform().transform_points(points)
     extent = -min(camera.image_height, camera.image_width)
     grid = projected[..., :2] * points.new_tensor([extent / camera.image_width, extent / camera.image_height])
     z = fov.get_world_to_view_transform().transform_points(points)[..., 2]
-    zbuf = F.grid_sample(frame["zbuf"].permute(0, 3, 1, 2), grid.reshape(1, -1, 1, 2),
+    zbuf = F.grid_sample(depth.permute(0, 3, 1, 2), grid.reshape(1, -1, 1, 2),
                          mode="nearest", align_corners=False).reshape(-1)
     valid = (grid.abs() < 1).all(-1) & (z > 0) & (zbuf > 0)
     tolerance = 0.35
@@ -82,6 +81,13 @@ def loop_scene(teacher, students, config, location, scene, index, heldout, outpu
         params, heldout_settings, mesh, heldout_settings.camera.start_positions[heldout],
         device, output / scene / "heldout",
     )
+    references = [(heldout_camera.fov_camera, heldout_frame["zbuf"])]
+    observed = camera.fov_camera
+    for delta in ((0.30, 0, 0), (-0.30, 0, 0), (0, 0.25, 0)):
+        fov = observed.clone()
+        fov.T = observed.T + observed.T.new_tensor(delta).view(1, 3)
+        _, depth = camera.capture_image(mesh, fov_camera=fov, save_frame=False)
+        references.append((fov, depth))
     del mesh
     rows = {}
     for name, model in {"teacher": None, **students}.items():
@@ -110,12 +116,17 @@ def loop_scene(teacher, students, config, location, scene, index, heldout, outpu
                 times.append((time.perf_counter() - started) * 1000)
                 memory.append(torch.cuda.max_memory_allocated() / 2**20)
             if repetition == repeats:
-                near, free = reference_flags(points[:predicted_queries], heldout_camera, heldout_frame)
+                flags = [reference_flags(points[:predicted_queries], camera, fov, depth)
+                         for fov, depth in references]
+                near, free = (torch.stack([flag[i] for flag in flags]).any(0) for i in range(2))
+                conflicting = near & free
+                near, free = near & ~conflicting, free & ~conflicting
                 judged = scores[:predicted_queries, 0] > 0.5
                 rows[name] = {
                     "queries": predicted_queries, "frame_p50_ms": sorted(times)[len(times) // 2],
                     "frame_p95_ms": max(times), "peak_mib": max(memory),
                     "surface_samples": int(near.sum()), "free_samples": int(free.sum()),
+                    "ambiguous_samples": int(conflicting.sum()),
                     "surface_recall": float(judged[near].float().mean()) if near.any() else None,
                     "free_specificity": float((~judged[free]).float().mean()) if free.any() else None,
                 }

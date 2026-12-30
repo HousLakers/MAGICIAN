@@ -46,11 +46,20 @@ def prepare_view(teacher, path, limit, device):
     return {key: torch.cat([row[key] for row in rows]) for key in rows[0]}
 
 
-def analytic_spheres(seed, count, device):
+def analytic_shapes(seed, count, device):
     generator = torch.Generator(device=device).manual_seed(seed)
     radius = torch.rand(count, 1, generator=generator, device=device) * 0.4 + 0.6
-    direction = F.normalize(torch.randn(count, 3, generator=generator, device=device), dim=-1)
+    direction = torch.randn(count, 3, generator=generator, device=device) * 0.1
+    direction[:, 2] += 1
+    direction = F.normalize(direction, dim=-1)
     query = direction * (radius + (torch.rand(count, 1, generator=generator, device=device) - 0.5) * 0.6)
     noise = torch.randn(count, 3, 8, 3, generator=generator, device=device)
     points = F.normalize(direction[:, None, None] + noise * 0.15, dim=-1) * radius[:, None, None]
-    return points - query[:, None, None], (query.norm(dim=-1, keepdim=True) <= radius).float()
+    sphere = torch.arange(count, device=device) % 2 == 0
+    offsets = points - query[:, None, None]
+    labels = query.norm(dim=-1, keepdim=True) <= radius
+    plane = noise * 0.12
+    plane[..., 2] = -query[:, None, 2:] + radius[:, None, :]
+    offsets[~sphere] = plane[~sphere]
+    labels[~sphere] = query[~sphere, 2:] <= radius[~sphere]
+    return offsets, labels.float()

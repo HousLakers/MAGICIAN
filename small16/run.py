@@ -8,7 +8,7 @@ import time
 import torch
 from torch.nn import functional as F
 
-from data import ROOT, analytic_spheres, load_occupancy_model, prepare_view
+from data import ROOT, analytic_shapes, load_occupancy_model, prepare_view
 from model import CONCEPTS, SmallOccupation, geometry
 
 TRAIN = ("bridge-1", "pantheon-0")
@@ -168,7 +168,7 @@ def make_model(teacher, predefined, data, device):
 
 
 def synthetic_data(seed, count, device):
-    offsets, labels = analytic_spheres(seed, count, device)
+    offsets, labels = analytic_shapes(seed, count, device)
     return {"offsets": offsets, "geometry": geometry(offsets), "target": labels,
             "fixed": torch.zeros(count, 512, device=device)}
 
@@ -208,7 +208,7 @@ def main():
         )
         synthetic_model.tail = torch.nn.Sequential(torch.nn.Linear(512, 1), torch.nn.Sigmoid()).to(device)
         print(f"Synthetic calibration: {name}", flush=True)
-        fit(synthetic_model, synthetic_train, 12, device)
+        fit(synthetic_model, synthetic_train, 30, device)
         synthetic = metrics(score(synthetic_model, synthetic_test), synthetic_test["target"])
         del synthetic_model
         torch.manual_seed(23)

@@ -45,15 +45,16 @@ class Attention(nn.Module):
         super().__init__()
         width, qk, value = (config[key] for key in ("width", "qk", "value"))
         self.heads = config["heads"]
-        self.q = nn.Linear(width, qk)
-        self.k = nn.Linear(width, qk)
-        self.v = nn.Linear(width, value)
+        self.sizes = (qk, qk, value)
+        self.qkv = nn.Linear(width, sum(self.sizes))
         self.out = nn.Linear(value, width)
+        nn.init.xavier_uniform_(self.qkv.weight)
+        nn.init.zeros_(self.qkv.bias)
+        nn.init.zeros_(self.out.bias)
 
     def forward(self, points, inspect=False):
-        def split(layer):
-            return layer(points).unflatten(-1, (self.heads, -1)).transpose(1, 2)
-        q, k, v = split(self.q), split(self.k), split(self.v)
+        q, k, v = (part.unflatten(-1, (self.heads, -1)).transpose(1, 2)
+                   for part in self.qkv(points).split(self.sizes, dim=-1))
         weights = None
         if inspect:
             weights = (q @ k.transpose(-2, -1) / q.shape[-1] ** 0.5).softmax(-1)

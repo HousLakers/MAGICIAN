@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAGICIAN · 16 维局部特征实验</title>
+<style>
+:root{color-scheme:dark;--base:#10191c;--panel:#162426;--ink:#e9f1eb;--dim:#a0b8b1;--line:#304546;--warm:#ffc77f;--cool:#76e1bb}
+*{box-sizing:border-box}body{margin:0;background:var(--base);color:var(--ink);font-family:system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1320px;margin:auto;padding:36px 28px 52px}header{margin-bottom:24px}h1{font-size:clamp(27px,4vw,50px);font-weight:650;margin:4px 0 12px;letter-spacing:-.03em}
+h2{margin:0 0 12px;font-size:18px}p,small{color:var(--dim);line-height:1.55}p{margin:7px 0 12px}
+.kicker{font:13px ui-monospace,monospace;color:var(--cool);letter-spacing:.15em}
+.controls,.row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px;align-items:end}
+label{display:grid;gap:6px;color:var(--dim);font-size:13px}select,button{font:inherit;background:#1c3031;color:var(--ink);border:1px solid var(--line);padding:8px 12px;border-radius:8px;min-height:34px}
+button:hover,select:hover{border-color:var(--cool)}button[aria-pressed=true]{color:var(--warm);border-color:var(--warm)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}.panel{padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:13px;min-width:0}
+canvas{width:100%;height:280px;display:block;background:#111d20;border-radius:8px}.orbit{touch-action:none;cursor:grab}
+.legend{font-size:13px;margin-top:8px}.score{color:var(--warm);font:20px ui-monospace,monospace}.channels{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.channels button{text-align:left;padding:7px;font:12px ui-monospace,monospace}.selected{color:var(--warm)}.attention{border-collapse:separate;border-spacing:3px;width:100%}
+.attention td,.attention th{text-align:center;padding:5px 2px;font-size:11px;min-width:22px}
+.attention td{color:#eafaf4}.attention .focus{outline:1px solid var(--warm)}
+@media(max-width:820px){main{padding:20px 13px}.grid{grid-template-columns:1fr}.panel{padding:13px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="kicker">MAGICIAN / SMALL16</div><h1>一个查询点的 16 维表示</h1><p>观察 8 个近邻怎样交换信息、哪些几何量可以从通道中读取，以及屏蔽通道如何改变占据分数。</p></header>
+<div class="controls">
+<label>模型<select id="model"></select></label><label>场景视点<select id="view"></select></label>
+<label>查询样本<select id="sample"></select></label><label>编码块<select id="block"><option value="0">第 1 块</option><option value="1">第 2 块</option></select></label>
+<label>注意力头<select id="head"><option value="0">头 1</option><option value="1">头 2</option></select></label>
+<label>近邻点<select id="point"></select></label>
+</div>
+<div class="grid">
+<section class="panel"><h2>三维近邻</h2><canvas class="orbit" id="cloud" aria-label="可旋转和点选的邻域点图"></canvas><p class="legend">拖动旋转，点击近邻。金色十字为查询点，线条亮度表示当前注意力头对所选点的读取权重。</p><div id="scores" class="score"></div></section>
+<section class="panel"><h2>注意力矩阵</h2><div id="attention"></div><p>行是接收信息的点，列是提供信息的点。点击行号选择近邻。</p></section>
+<section class="panel"><h2>逐维激活与干预</h2><div class="row"><label>位置<select id="stage"><option value="input">编码前</option><option value="encoded">编码后</option></select></label></div><div id="channels" class="channels"></div><p id="concept"></p><button id="intervene" aria-pressed="false">屏蔽选中通道</button><p>干预在第一个尺度的 8 个点上把该通道置零。图表中的概念标注是固定定义或相关性证据。</p></section>
+<section class="panel"><h2>神经网络的连接</h2><div class="row"><label>第一个尺度的第 1 个编码块或嵌入<select id="layer"></select></label></div><canvas id="network" aria-label="点击两侧节点查看连接"></canvas><p id="edge-info"></p><p>点击任一侧节点查看它的六条最强连接。暖色表示正权重，冷色表示负权重。</p></section>
+</div>
+</main>
+<script id="experiment" type="application/json">__DATA__</script>
+<script>
+const $ = id => document.getElementById(id);
+const d = JSON.parse($("experiment").textContent);
+const controls = ["model","view","sample","block","head","point","stage","layer"];
+let channel=0, blocked=false, pitch=.3, yaw=.45, clicked=null, projected=[], neurons=[], drag=null;
+const names={learned:"自由学习",geometry:"预定义几何",Q:"Q 投影",K:"K 投影",V:"V 投影",out:"注意力输出投影",ffn1:"FFN 第一层",ffn2:"FFN 第二层",embedding1:"点嵌入第一层",embedding2:"点嵌入第二层"};
+function options(id, items){
+ const select=$(id), before=select.value;
+ select.replaceChildren(...items.map(([value,label])=>Object.assign(document.createElement("option"),{value,textContent:label})));
+ if(items.some(([key])=>String(key)===before))select.value=before;
+}
+function resetSelectors(){
+ const model=d.models[$("model").value];
+ options("view",Object.keys(model.views).map(x=>[x,x]));
+ options("sample",model.views[$("view").value].map((x,i)=>[i,"查询点 "+x.index]));
+ options("layer",Object.keys(model.connections).map(x=>[x,names[x]]));
+}
+function canvasInfo(id){
+ const c=$(id), w=c.clientWidth,h=c.clientHeight,pixel=devicePixelRatio || 1;
+ c.width=w*pixel;c.height=h*pixel;
+ const ctx=c.getContext("2d");ctx.scale(pixel,pixel);
+ return [ctx,w,h];
+}
+function line(ctx,a,b,color,width=1){
+ ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();
+}
+function circle(ctx,p,size,color){
+ ctx.fillStyle=color;ctx.beginPath();ctx.arc(p[0],p[1],size,0,Math.PI*2);ctx.fill();
+}
+function renderCloud(sample, weights){
+ const [ctx,w,h]=canvasInfo("cloud"), selected=+$("point").value;
+ const scale=Math.min(w,h)*.40/Math.max(.0001,...sample.offsets.map(p=>Math.hypot(...p)));
+ const origin=[w/2,h/2];
+ projected=sample.offsets.map(([x,y,z])=>{
+   const a=x*Math.cos(yaw)+z*Math.sin(yaw), b=-x*Math.sin(yaw)+z*Math.cos(yaw);
+   return [origin[0]+scale*a,origin[1]-scale*(y*Math.cos(pitch)-b*Math.sin(pitch))];
+ });
+ projected.forEach((p,i)=>{
+   const weight=weights[selected][i];
+   line(ctx,projected[selected],p,"rgba(118,225,187,"+Math.min(.95,.12+3*weight)+")",1+4*weight);
+ });
+ line(ctx,[origin[0]-5,origin[1]],[origin[0]+5,origin[1]],"#ffc77f",2);
+ line(ctx,[origin[0],origin[1]-5],[origin[0],origin[1]+5],"#ffc77f",2);
+ ctx.font="12px system-ui";
+ projected.forEach((p,i)=>{
+   circle(ctx,p,i===selected?7:4,i===selected?"#ffc77f":"#76e1bb");
+   ctx.fillStyle="#e9f1eb";ctx.fillText(String(i+1),p[0]+7,p[1]-5);
+ });
+}
+function renderNetwork(matrix){
+ const [ctx,w,h]=canvasInfo("network"), dims=[matrix[0].length,matrix.length], selected=clicked||[0,Math.min(channel,dims[0]-1)];
+ neurons=dims.map((n,side)=>Array.from({length:n},(_,i)=>[side?w-55:55,28+i*(h-56)/Math.max(1,n-1)]));
+ const [side,index]=selected;
+ const values=side?matrix[index]:matrix.map(r=>r[index]);
+ const selectedEdges=values.map((weight,i)=>[i,weight]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,6);
+ selectedEdges.forEach(([i,v])=>line(ctx,neurons[side][index],neurons[1-side][i],v>=0?"#e4ae75":"#56aaaf",1+2*Math.min(1,Math.abs(v)*3)));
+ neurons.forEach((group,s)=>group.forEach((p,i)=>circle(ctx,p,i===index&&s===side?5:2.5,i===index&&s===side?"#ffc77f":"#78928d")));
+ ctx.fillStyle="#e9f1eb";ctx.font="12px system-ui";ctx.fillText("输入 "+dims[0],20,15);ctx.fillText("输出 "+dims[1],w-80,15);
+ $("edge-info").textContent=(side?"输出 ":"输入 ")+(index+1)+" 的连接 · "+selectedEdges.map(([i,v])=>(i+1)+" = "+v.toFixed(3)).join("，");
+}
+function render(){
+ const model=d.models[$("model").value], view=$("view").value, sample=model.views[view][+$("sample").value];
+ const block=+$("block").value,head=+$("head").value,point=+$("point").value,stage=$("stage").value;
+ const weights=sample.attention[block][head];
+ renderCloud(sample,weights);
+ renderNetwork(model.connections[$("layer").value]);
+ $("scores").textContent="教师 "+sample.teacher.toFixed(3)+" · 学生 "+sample.score.toFixed(3)+(blocked?" → "+(sample.score+sample.effects[stage][channel]).toFixed(3):"");
+ $("attention").innerHTML='<table class="attention"><thead><tr><th>点</th>'+weights.map((_,i)=>"<th>"+(i+1)+"</th>").join("")+'</tr></thead><tbody>'+weights.map((r,i)=>"<tr><th><button type='button' data-point='"+i+"'>"+(i+1)+"</button></th>"+r.map(v=>"<td class='"+(i===point?"focus":"")+"' style='background:rgba(118,225,187,"+Math.min(.8,v*2)+")'>"+v.toFixed(2)+"</td>").join("")+"</tr>").join("")+"</tbody></table>";
+ const values=sample[stage][point];
+ $("channels").replaceChildren(...values.map((v,i)=>{
+   const b=Object.assign(document.createElement("button"),{textContent:String(i+1).padStart(2,"0")+"  "+v.toFixed(2)});
+   b.setAttribute("aria-pressed",i===channel);
+   b.onclick=()=>{channel=i;clicked=null;render();};
+   return b;
+ }));
+ const label=model.labels[stage][view][channel];
+ const defined=$("model").value==="geometry"&&stage==="input";
+ $("concept").textContent=defined ? "预定义通道 · "+d.concepts[channel] :
+   "分析对象 · "+label.concept+" · 训练相关 r = "+label.train_r.toFixed(2)+"，本视点 r = "+label.test_r.toFixed(2);
+ $("intervene").setAttribute("aria-pressed",blocked);
+}
+options("model",Object.keys(d.models).map(x=>[x,names[x]]));
+options("point",Array.from({length:8},(_,i)=>[i,"点 "+(i+1)]));
+resetSelectors();
+controls.forEach(id=>$(id).addEventListener("change",()=>{
+ if(id==="model"||id==="view")resetSelectors();
+ if(id==="layer"||id==="model")clicked=null;
+ render();
+}));
+$("attention").onclick=e=>{if(e.target.dataset.point!==undefined){$("point").value=e.target.dataset.point;render();}};
+$("intervene").onclick=()=>{blocked=!blocked;render();};
+$("cloud").onpointerdown=e=>{drag=[e.offsetX,e.offsetY,e.clientX,e.clientY,false];$("cloud").setPointerCapture(e.pointerId);};
+$("cloud").onpointermove=e=>{if(drag){const dx=e.clientX-drag[2],dy=e.clientY-drag[3];if(Math.abs(dx)+Math.abs(dy)>2){yaw+=dx*.014;pitch+=dy*.014;drag[2]=e.clientX;drag[3]=e.clientY;drag[4]=true;render();}}};
+$("cloud").onpointerup=e=>{if(drag&&!drag[4]){let best=-1,min=16;projected.forEach((p,i)=>{const distance=Math.hypot(p[0]-e.offsetX,p[1]-e.offsetY);if(distance<min){best=i;min=distance;}});if(best>=0)$("point").value=best;}drag=null;render();};
+$("cloud").onpointercancel=()=>{drag=null;};
+$("network").onclick=e=>{let best=null,min=11;neurons.forEach((group,s)=>group.forEach((p,i)=>{const dist=Math.hypot(p[0]-e.offsetX,p[1]-e.offsetY);if(dist<min){best=[s,i];min=dist;}}));if(best){clicked=best;render();}};
+window.addEventListener("resize",render);
+render();
+</script>
+</body>
+</html>

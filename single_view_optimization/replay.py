@@ -97,6 +97,13 @@ def pruned_pair(first, second, ratio, masked):
     return reduced_first, reduced_second
 
 
+def prune_local_ffn(model, ratio):
+    for transformer in model.local_transformers:
+        for encoder in transformer.encoders:
+            ff = encoder.ff
+            ff.linear1, ff.linear2 = pruned_pair(ff.linear1, ff.linear2, ratio, masked=False)
+
+
 def configure(model, mode, output):
     dtype = None
     sdpa_modes = ("sdpa", "sdpa-k8", "sdpa-k12", "sdpa-k14", "sdpa-seq1024")
@@ -169,6 +176,8 @@ def run(args):
         largest = max(captures, key=lambda case: case[1].shape[1])
         profile_case(model, tuple(t.to(device) for t in largest), args.output)
     dtype = configure(model, args.mode, args.output)
+    if args.local_ffn_prune:
+        prune_local_ffn(model, args.local_ffn_prune)
     timings = []
     expected_count = 0
     intersection = union = flips = total = 0
@@ -216,6 +225,8 @@ def run(args):
         "threshold_flip_fraction": flips / total,
         "occupied_set_iou": intersection / union if union else 1.0,
     }
+    if args.local_ffn_prune:
+        row["local_ffn_prune"] = args.local_ffn_prune
     args.output.write_text(json.dumps(row, indent=2) + "\n")
     print(json.dumps(row), flush=True)
 
@@ -229,6 +240,7 @@ if __name__ == "__main__":
         "sdpa-k8", "sdpa-k12", "sdpa-k14", "sdpa-seq1024",
         "k8", "fp16-k8", "tiled-knn", "scale2", "depth1", "prune25", "prune50", "mask25", "prune25-fp16", "compile-head",
     ))
+    parser.add_argument("--local-ffn-prune", type=float, choices=(0.125, 0.25), default=0)
     parser.add_argument("--profile", action="store_true")
     parser.add_argument("--repeats", type=int, default=5)
     with torch.inference_mode():

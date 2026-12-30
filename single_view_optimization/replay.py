@@ -99,15 +99,16 @@ def pruned_pair(first, second, ratio, masked):
 
 def configure(model, mode, output):
     dtype = None
+    sdpa_modes = ("sdpa", "sdpa-k8", "sdpa-k12", "sdpa-k14", "sdpa-seq1024")
     if mode == "tf32":
         torch.set_float32_matmul_precision("high")
-    elif mode in ("fp16", "sdpa", "fp16-k8"):
+    elif mode in sdpa_modes or mode in ("fp16", "fp16-k8"):
         dtype = torch.float16
     elif mode == "bf16":
         dtype = torch.bfloat16
-    if mode == "sdpa":
+    if mode in sdpa_modes:
         attention.attention = efficient_attention
-    elif mode == "pytorch3d-knn":
+    if mode == "pytorch3d-knn":
         occ.get_knn_points = pytorch3d_knn
     elif mode == "tiled-knn":
         occ.get_knn_points = tiled_knn
@@ -124,12 +125,14 @@ def configure(model, mode, output):
                                   device=first.weight.device)
         model.linear1.weight.copy_(torch.cat((first.weight[:, :dropped_start], first.weight[:, dropped_end:]), dim=1))
         model.linear1.bias.copy_(first.bias)
-    elif mode == "seq1024":
+    elif mode in ("seq1024", "sdpa-seq1024"):
         model.seq_len = 1024
     elif mode == "seq512":
         model.seq_len = 512
-    elif mode in ("k8", "fp16-k8"):
+    elif mode in ("k8", "fp16-k8", "sdpa-k8"):
         model.k_for_knn = 8
+    elif mode in ("sdpa-k12", "sdpa-k14"):
+        model.k_for_knn = int(mode.removeprefix("sdpa-k"))
     elif mode in ("prune25", "prune50", "mask25", "prune25-fp16"):
         ratio = 0.5 if mode == "prune50" else 0.25
         masked = mode == "mask25"
@@ -223,6 +226,7 @@ if __name__ == "__main__":
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--mode", required=True, choices=(
         "fp32", "tf32", "fp16", "bf16", "sdpa", "pytorch3d-knn", "seq1024", "seq512",
+        "sdpa-k8", "sdpa-k12", "sdpa-k14", "sdpa-seq1024",
         "k8", "fp16-k8", "tiled-knn", "scale2", "depth1", "prune25", "prune50", "mask25", "prune25-fp16", "compile-head",
     ))
     parser.add_argument("--profile", action="store_true")

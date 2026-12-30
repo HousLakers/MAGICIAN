@@ -69,3 +69,5 @@ python single_view_optimization/continue_run.py \
 局部 FFN 剪枝把每个 FFN 的 256 个中间通道缩到 224 或 192，外部 128 维接口保持兼容。`distill_local_ffn.py` 使用 Bridge、Pantheon 的原模型 FFN 输入及输出，分别拟合六个层。整网在未参加训练的 Neuschwanstein 和 Eiffel 网络输入上复测。25% 剪枝的阈值翻转率分别从 9.12% 降到 0.31%、从 4.44% 降到 0.59%。Eiffel 网络回放相对未剪枝的 SDPA 快约 1.034 倍，峰值显存分配降低约 9.4%。这些质量结果衡量的是原模型输出一致性。
 
 续跑产物位于 `runs/ffn-followup/`。`replay.py --mode sdpa --local-ffn-checkpoint <checkpoint>` 可加载蒸馏后的较小结构并对保存的真实网格输入复测。
+
+`k=15` 的整帧复测使用每个配置六次热运行。与 `k=16` 相比，Pantheon 中位时间约从 712 ms 降至 677 ms，Eiffel 从 1735 ms 降至 1715 ms。两场景的网络查询量和整帧峰值显存一致。汇总数据见 `runs/ffn-followup/summary.json`。

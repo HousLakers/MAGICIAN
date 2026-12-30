@@ -92,7 +92,7 @@ def main(args):
     evaluation = [source / view / "queries.pt" for view in ("neuschwanstein-0", "eiffel-1")]
     queue.run("distill-head", "distill_head.py", [
         "--train", *train, "--eval", *evaluation, "--output", target,
-    ], quality, timeout=1200)
+    ], target / "complete", timeout=1200)
     rows = run_fields(queue)
     write_report(queue, rows, quality)
     print(f"Continuation produced {len(rows)} field measurements; distillation present: {quality.is_file()}")

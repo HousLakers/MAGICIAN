@@ -98,10 +98,14 @@ def main(args):
     model = load_occupancy_model(device)
     output = args.output
     output.mkdir(parents=True, exist_ok=True)
-    training = collect(model, args.train, device, args.queries)
-    evaluation = collect(model, args.eval, device, args.queries)
-    rows = []
-    for ratio in (0.10, 0.25, 0.50):
+    quality = output / "quality.json"
+    rows = json.loads(quality.read_text()) if quality.is_file() else []
+    finished = {row["ratio"] for row in rows}
+    pending = sorted({0.10, 0.25, 0.50} - finished)
+    if pending:
+        training = collect(model, args.train, device, args.queries)
+        evaluation = collect(model, args.eval, device, args.queries)
+    for ratio in pending:
         print(f"Pruning {ratio:.0%} of first hidden layer", flush=True)
         head = make_head(model)
         with torch.no_grad():
@@ -116,8 +120,11 @@ def main(args):
             "head_parameters": sum(weight.numel() for weight in head.parameters()),
             "before": before, "after": after,
         })
-        (output / "quality.json").write_text(json.dumps(rows, indent=2) + "\n")
+        draft = quality.with_suffix(".tmp")
+        draft.write_text(json.dumps(rows, indent=2) + "\n")
+        draft.replace(quality)
         print(json.dumps(rows[-1]), flush=True)
+    (output / "complete").touch()
 
 
 if __name__ == "__main__":

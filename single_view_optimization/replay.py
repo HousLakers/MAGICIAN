@@ -78,8 +78,9 @@ def profile_case(model, batch, output):
         )
 
 
-def pruned_pair(first, second, ratio, masked):
-    scores = first.weight.norm(dim=1) * second.weight.norm(dim=0)
+def pruned_pair(first, second, ratio, masked, scores=None):
+    if scores is None:
+        scores = first.weight.norm(dim=1) * second.weight.norm(dim=0)
     count = round(first.out_features * (1 - ratio))
     keep = scores.topk(count).indices.sort().values
     if masked:
@@ -186,7 +187,7 @@ def run(args):
         prune_local_ffn(model, ratio)
     timings = []
     expected_count = 0
-    intersection = union = flips = total = 0
+    intersection = union = flips = total = near_total = near_flips = 0
     abs_error = 0.0
     max_error = 0.0
     torch.cuda.reset_peak_memory_stats()
@@ -209,9 +210,14 @@ def run(args):
             raise RuntimeError(f"{args.mode} produced a nonfinite occupancy score")
         errors = (reference - actual).abs()
         ref_occ, pred_occ = reference > 0.5, actual > 0.5
+        changed = pred_occ != ref_occ
         abs_error += errors.sum().item()
         max_error = max(max_error, errors.max().item())
-        flips += (pred_occ != ref_occ).sum().item()
+        flips += changed.sum().item()
+        if args.threshold_band is not None:
+            near = (reference - 0.5).abs() <= args.threshold_band
+            near_total += near.sum().item()
+            near_flips += (changed & near).sum().item()
         intersection += (pred_occ & ref_occ).sum().item()
         union += (pred_occ | ref_occ).sum().item()
         total += actual.numel()
@@ -233,7 +239,10 @@ def run(args):
     }
     if ratio:
         row["local_ffn_prune"] = ratio
-        row["distilled"] = args.local_ffn_checkpoint is not None
+        row["distilled"] = args.local_ffn_checkpoint is not None and checkpoint.get("distilled", True)
+    if args.threshold_band is not None:
+        row["near_threshold_queries"] = near_total
+        row["near_threshold_flip_fraction"] = near_flips / near_total if near_total else None
     args.output.write_text(json.dumps(row, indent=2) + "\n")
     print(json.dumps(row), flush=True)
 

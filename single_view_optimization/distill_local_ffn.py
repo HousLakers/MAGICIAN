@@ -8,11 +8,19 @@ import torch
 from torch.nn import functional as F
 
 from preflight import load_occupancy_model
-from replay import prune_local_ffn
+from replay import pruned_pair
 
 
 def local_ffns(model):
     return [encoder.ff for transformer in model.local_transformers for encoder in transformer.encoders]
+
+
+@torch.no_grad()
+def activation_importance(layer, features):
+    total = torch.zeros(layer.linear1.out_features, device=features.device)
+    for batch in features.split(1024):
+        total += layer.nonlinear(layer.linear1(batch)).abs().sum(dim=0)
+    return total / len(features) * layer.linear2.weight.norm(dim=0)
 
 
 @torch.no_grad()
@@ -61,35 +69,51 @@ def train_layer(layer, dataset, epochs, device):
     return before, after
 
 
+def save_checkpoint(path, student, ratio, args, distilled):
+    temp = path.with_suffix(".tmp")
+    torch.save({
+        "ratio": ratio,
+        "state_dict": {key: tensor.detach().cpu() for key, tensor in student.state_dict().items()},
+        "teacher_train_views": [path.parent.name for path in args.train],
+        "importance": args.importance,
+        "distilled": distilled,
+    }, temp)
+    temp.replace(path)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--train", nargs="+", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--epochs", type=int, default=60)
     parser.add_argument("--tokens-per-case", type=int, default=512)
+    parser.add_argument("--ratios", type=float, nargs="+", choices=(0.125, 0.25), default=(0.125, 0.25))
+    parser.add_argument("--importance", choices=("weight", "activation"), default="weight")
+    parser.add_argument("--save-untrained", action="store_true")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     device = torch.device("cuda:0")
     torch.set_float32_matmul_precision("highest")
     teacher = load_occupancy_model(device)
     data = collect(teacher, args.train, args.tokens_per_case, device)
-    for ratio in (0.125, 0.25):
+    for ratio in args.ratios:
         path = args.output / f"local-ffn-{ratio}.pth"
         if path.exists():
             continue
         student = copy.deepcopy(teacher)
+        layers = local_ffns(student)
         with torch.no_grad():
-            prune_local_ffn(student, ratio)
-        for i, (layer, dataset) in enumerate(zip(local_ffns(student), data)):
+            for layer, (features, _) in zip(layers, data):
+                scores = activation_importance(layer, features) if args.importance == "activation" else None
+                layer.linear1, layer.linear2 = pruned_pair(layer.linear1, layer.linear2, ratio,
+                                                           masked=False, scores=scores)
+        if args.save_untrained:
+            save_checkpoint(args.output / f"local-ffn-{ratio}-untrained.pth", student, ratio, args, distilled=False)
+        for i, (layer, dataset) in enumerate(zip(layers, data)):
             before, after = train_layer(layer, dataset, args.epochs, device)
             print(f"Prune {ratio:.1%}, FFN {i + 1}, tokens {len(dataset[0])}: MSE {before:.6g} -> {after:.6g}",
                   flush=True)
-        temp = path.with_suffix(".tmp")
-        torch.save({
-            "ratio": ratio, "state_dict": student.cpu().state_dict(),
-            "teacher_train_views": [path.parent.name for path in args.train],
-        }, temp)
-        temp.replace(path)
+        save_checkpoint(path, student, ratio, args, distilled=True)
 
 
 if __name__ == "__main__":
